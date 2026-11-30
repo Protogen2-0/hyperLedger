@@ -108,17 +108,17 @@ async function callContract(type, token, method, args){
     try{
         console.log("______6______")
         const contract = gateway.getNetwork("mychannel").getContract("basic");
-        console.log(`______7______ method ${method}, args:${JSON.stringify(args)}`)
+        console.log(`______7______ method ${method}, args:${args}`)
         const result = type === "submit" ? 
             await contract.submit  (method, {arguments: args}) :
             await contract.evaluate(method, {arguments: args})
-        console.log("______8______")
+        console.log("______8______", result)
         return JSON.parse(Buffer.from(result).toString());
     }
     catch(e){
-        console.log("contract error______9______" + JSON.stringify(e))
+        console.log("contract error______9______", e)
         if(e.details){
-            console.log(JSON.stringify(e.details))
+            console.log(e.details)
         }
         throw new Error(e);
     }
@@ -159,7 +159,7 @@ app.post("/login", (req, res) => {
 })
 
 app.get("/contract/:method", async (req, res) => {
-        console.log(JSON.stringify(req))
+        console.log("req: ", req.body, req.query)
     try{
         const args = [].concat(req.query.args || []);
         res.json(await callContract("evaluate", req.headers.authorization, req.params.method, args))
@@ -170,7 +170,7 @@ app.get("/contract/:method", async (req, res) => {
 })
 
 app.post("/contract/:method", async (req, res) => {
-        console.log(JSON.stringify(req))
+        console.log("req:", req.body, req.query)
     try{
         const args = req.body.args || [];
         res.json(await callContract("submit", req.headers.authorization, req.params.method, args))
