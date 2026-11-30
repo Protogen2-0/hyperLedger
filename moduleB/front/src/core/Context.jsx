@@ -105,11 +105,11 @@ const ContextProvider = ({children}) => {
 
     const get = async (path, args = []) => {
         const params = new URLSearchParams(args.map((arg) => ["args", arg]))
-        return await request("GET",  `contract/${path}?${params}`, undefined, token);
+        return await request("GET",  `/contract/${path}?${params}`, undefined, token);
     }
 
     const post = async (path, args = []) => {
-        return await request("POST", `contract/${path}`, {args}, token);
+        return await request("POST", `/contract/${path}`, {args}, token);
     }
 
     const values = {

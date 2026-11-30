@@ -63,7 +63,7 @@ function createRequest(productName, volume, deliveryDate, technicalRequirements,
 
 async function getState(ctx, key){
     const res = await ctx.stub.getState(key);
-    if(res.length === 0)
+    if(res.length === 0 || !res)
         return null
     return JSON.parse( res.toString() ); 
 }
@@ -125,14 +125,14 @@ let blockedOrgs = [];
 
 class ProductContract extends Contract {
     async InitLedger(ctx){
-        await putState(ctx, "org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
-        await putState(ctx, "org2:igor", createPerson("employee", "igor", [], [], "", "first producer", false)); // org2 = Producer
-        // await putState(ctx, "org3:petr", createPerson("employee", "petr", [], [], "", "", false)); // org3 = Distributor
-        // await putState(ctx, "org4:alex", createPerson("employee", "alex", [], [], "", "", false)); // org4 = Client
+        await putState(ctx, "Org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
+        await putState(ctx, "Org2:igor", createPerson("employee", "igor", [], [], "", "first producer", false)); // org2 = Producer
+        // await putState(ctx, "Org3:petr", createPerson("employee", "petr", [], [], "", "", false)); // org3 = Distributor
+        // await putState(ctx, "Org4:alex", createPerson("employee", "alex", [], [], "", "", false)); // org4 = Client
     }
 
     async addUser(ctx, org, name, producingRegions, availableRegions, currentRegion, desc){
-        await iMustBeAdmin(ctx);
+        // await iMustBeAdmin(ctx);
         await putState(ctx, org + ":" + name, createPerson("employee", name, producingRegions, availableRegions, currentRegion, desc, false));
     }
 

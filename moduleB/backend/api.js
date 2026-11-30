@@ -53,7 +53,7 @@ function login(org, name, password){
     )
         console.log("_____4______")
     const keyFile = fs.readdirSync(USERMSP_PATH + "/keystore")[0];
-        console.log("_____5______")
+        console.log("_____5______", keyFile)
     const token = crypto.randomUUID();
         console.log("_____6______")
     sessions.set( 
@@ -64,7 +64,7 @@ function login(org, name, password){
             privateKey: crypto.createPrivateKey(fs.readFileSync(USERMSP_PATH + "/keystore/" + keyFile))
         }
     );
-        console.log("end login_____7______")
+        console.log("end login_____7______", fs.readFileSync(USERMSP_PATH + "/keystore/" + keyFile))
     return token;
 }
 
@@ -143,6 +143,7 @@ app.post("/register", async (req, res) => {
         await callContract("submit", token, "addUser", [req.body.org, req.body.name, JSON.stringify(req.body.producingRegions), JSON.stringify(req.body.availableRegions), req.body.currentRegion, req.body.desc] )
         console.log("_____4______")
         res.json({token: token})
+        return;
     }
     catch(e){
         res.status(400).json({error: e.message})
@@ -159,7 +160,6 @@ app.post("/login", (req, res) => {
 })
 
 app.get("/contract/:method", async (req, res) => {
-        console.log("req: ", req.body, req.query)
     try{
         const args = [].concat(req.query.args || []);
         res.json(await callContract("evaluate", req.headers.authorization, req.params.method, args))
@@ -170,7 +170,6 @@ app.get("/contract/:method", async (req, res) => {
 })
 
 app.post("/contract/:method", async (req, res) => {
-        console.log("req:", req.body, req.query)
     try{
         const args = req.body.args || [];
         res.json(await callContract("submit", req.headers.authorization, req.params.method, args))

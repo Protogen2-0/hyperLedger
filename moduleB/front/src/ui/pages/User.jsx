@@ -11,7 +11,7 @@ export const User = () => {
         <>
             <Header />
             {name}
-            {user}
+            {JSON.stringify(user)}
             <Button onClick={() => console.log(name, user)}>aaaa</Button>
         </>
     )
