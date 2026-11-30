@@ -1,22 +1,20 @@
+import {Navbar} from "react-bootstrap";
 import {Link} from "react-router-dom";
-import {MyContext} from "../../core/Context.jsx";
-import {useContext} from "react";
+import "../../index.css"
 
 export const Header = () => {
-    const {wallet, logout} = useContext(MyContext)
-    return(
-        <div className="navbar" style={{backgroundColor: "#937dd2", color: "#fff"}}>
-            <h1>professional 2026</h1>
-            <p> Current wallet : {wallet || "empty"}</p>
-            <Link to="/" className="btn" style={{color: "#fff"}}>User page</Link>
-            <Link to="/dashboard" className="btn" style={{color: "#fff"}}>Dashboard</Link>
-            {wallet ?
-                <>
-                    <Link to="/market"  className="btn" style={{color: "#fff"}}>Markets</Link>
-                    <Link to="/vault" className="btn" style={{color: "#fff"}}>Vaults</Link>
-                    <Link to="/" className="btn" style={{color: "#fff"}} onClick={logout}>Logout</Link>
-                </>
-            : null}
+    return (
+        <div style={{ backgroundColor: "#4b59ca"}}>
+            <h2>Профессионалы 2026</h2>
+            <Navbar>
+                <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>регистрация/вход</Link>
+                <Link to="/user" className={"btn btn-primary"} style={{margin:"10px"}}>страница пользователя</Link>
+                <Link to="/client" className={"btn btn-primary"} style={{margin:"10px"}}>страница клиента</Link>
+                <Link to="/distributor" className={"btn btn-primary"} style={{margin:"10px"}}>страница дистрибутера</Link>
+                <Link to="/operator" className={"btn btn-primary"} style={{margin:"10px"}}>страница оператора</Link>
+                <Link to="/producer" className={"btn btn-primary"} style={{margin:"10px"}}>страница производителя</Link>
+                <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>выйти</Link>
+            </Navbar>
         </div>
     )
 }

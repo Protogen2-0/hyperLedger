@@ -1,13 +1,16 @@
-import {ContextProvider} from "./core/Context.jsx";
 import {RouterProvider} from "react-router-dom";
-import router from "./core/Routing.jsx";
+import {ContextProvider} from "./core/Context.jsx";
+import {Router} from "./core/Router.jsx";
+import "./index.css"
+import "bootstrap/dist/css/bootstrap.min.css"
 
 function App() {
-
   return (
-    <ContextProvider>
-      <RouterProvider router={router}></RouterProvider>
-    </ContextProvider>
+    <>
+      <ContextProvider>
+        <RouterProvider router={Router}></RouterProvider>
+      </ContextProvider>
+    </>
   )
 }
 
