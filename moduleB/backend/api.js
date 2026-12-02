@@ -47,12 +47,11 @@ function login(org, name, password){
         console.log("_____2______")
     const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp"
         console.log("_____3______")
-    if(fs.readdirSync(USERMSP_PATH + "/keystore").length === 0)
-        runCommand(
-            org,
-            ["enroll", "-u", url, "-M", USERMSP_PATH]
-        )
-    console.log("_____4______")
+    runCommand(
+        org,
+        ["enroll", "-u", url, "-M", USERMSP_PATH]
+    )
+        console.log("_____4______")
     const keyFile = fs.readdirSync(USERMSP_PATH + "/keystore")[0];
         console.log("_____5______", keyFile, fs.readdirSync(USERMSP_PATH + "/keystore"))
     const token = crypto.randomUUID();

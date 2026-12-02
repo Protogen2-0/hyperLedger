@@ -77,12 +77,12 @@ async function putState(ctx, key, value){
     }
 }
 
-// gets "Org1MSP", "Org2MSP" etc and cuts "MSP" to get only org part : "Org1", "Org2"
+// gets "Org1MSP", "Org2MSP"... cuts "MSP" to get org : "Org1", "Org2", then to lower case "org1", "org2"
 function getMyOrg(ctx){
-    return ctx.clientIdentity.getMSPID().replace("MSP", ""); 
+    return ctx.clientIdentity.getMSPID().replace("MSP", "").toLowerCase(); 
 }
 
-// returns current user's login in format "Org:login", "Org1:ivan", "Org2:alex" etc
+// returns current user's login in format "org:login", "org1:ivan", "org2:alex" etc
 function getMyLogin(ctx){
     return getMyOrg(ctx) + ":" + ctx.clientIdentity.getID().match(/CN=\w+/)[0].substring(3);
 }
@@ -123,10 +123,10 @@ const requestStates = [
 
 class ProductContract extends Contract {
     async InitLedger(ctx){
-        await putState(ctx, "Org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
-        await putState(ctx, "Org2:igor", createPerson("employee", "igor", [], [], "", "first producer", false)); // org2 = Producer
-        // await putState(ctx, "Org3:petr", createPerson("employee", "petr", [], [], "", "", false)); // org3 = Distributor
-        // await putState(ctx, "Org4:alex", createPerson("employee", "alex", [], [], "", "", false)); // org4 = Client
+        await putState(ctx, "org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
+        await putState(ctx, "org2:igor", createPerson("employee", "igor", [], [], "", "first producer", false)); // org2 = Producer
+        // await putState(ctx, "org3:petr", createPerson("employee", "petr", [], [], "", "", false)); // org3 = Distributor
+        // await putState(ctx, "org4:alex", createPerson("employee", "alex", [], [], "", "", false)); // org4 = Client
     }
 
     async addUser(ctx, org, name, producingRegions, availableRegions, currentRegion, desc){
