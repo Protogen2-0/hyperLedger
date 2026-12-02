@@ -47,13 +47,14 @@ function login(org, name, password){
         console.log("_____2______")
     const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp"
         console.log("_____3______")
-    runCommand(
-        org,
-        ["enroll", "-u", url, "-M", USERMSP_PATH]
-    )
-        console.log("_____4______")
+    if(fs.readdirSync(USERMSP_PATH + "/keystore").length === 0)
+        runCommand(
+            org,
+            ["enroll", "-u", url, "-M", USERMSP_PATH]
+        )
+    console.log("_____4______")
     const keyFile = fs.readdirSync(USERMSP_PATH + "/keystore")[0];
-        console.log("_____5______", keyFile)
+        console.log("_____5______", keyFile, fs.readdirSync(USERMSP_PATH + "/keystore"))
     const token = crypto.randomUUID();
         console.log("_____6______")
     sessions.set( 
@@ -112,7 +113,7 @@ async function callContract(type, token, method, args){
         const result = type === "submit" ? 
             await contract.submit  (method, {arguments: args}) :
             await contract.evaluate(method, {arguments: args})
-        console.log("______8______", result)
+        console.log("______8______", result, Buffer.from(result), Buffer.from(result).toString())
         return JSON.parse(Buffer.from(result).toString());
     }
     catch(e){
@@ -135,13 +136,13 @@ app.use(express.json());
 
 app.post("/register", async (req, res) => {
     try{
-        console.log("_____1______")
+        console.log("register_____1______")
         register(req.body.org, req.body.name, req.body.password);
-        console.log("_____2______")
+        console.log("register_____2______")
         const token = login(req.body.org, req.body.name, req.body.password);
-        console.log("_____3______")
+        console.log("register_____3______")
         await callContract("submit", token, "addUser", [req.body.org, req.body.name, JSON.stringify(req.body.producingRegions), JSON.stringify(req.body.availableRegions), req.body.currentRegion, req.body.desc] )
-        console.log("_____4______")
+        console.log("register_____4______")
         res.json({token: token})
         return;
     }

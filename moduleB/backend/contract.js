@@ -77,12 +77,12 @@ async function putState(ctx, key, value){
     }
 }
 
-// gets "org1MSP", "org2MSP" etc and cuts "MSP" to get only org part : "org1", "org2"
+// gets "Org1MSP", "Org2MSP" etc and cuts "MSP" to get only org part : "Org1", "Org2"
 function getMyOrg(ctx){
     return ctx.clientIdentity.getMSPID().replace("MSP", ""); 
 }
 
-// returns current user's login in format "org:login", "org1:ivan", "org2:alex" etc
+// returns current user's login in format "Org:login", "Org1:ivan", "Org2:alex" etc
 function getMyLogin(ctx){
     return getMyOrg(ctx) + ":" + ctx.clientIdentity.getID().match(/CN=\w+/)[0].substring(3);
 }
@@ -105,7 +105,7 @@ async function iMustBeAdmin(ctx){
 
 // current user must not be blocked (also counting org block)
 async function iMustBeNotBlocked(ctx){
-    if( blockedOrgs.includes(getMyOrg(ctx)) )
+    if( (await getState(ctx, "blockedOrgs")).includes(getMyOrg(ctx)) )
         throw new Error("org you're currently in is blocked")
     if( ( await getState(ctx, getMyLogin(ctx)) ).isBlocked )
         throw new Error("you're blocked")
@@ -121,8 +121,6 @@ const requestStates = [
     "Отменен"
 ]
 
-let blockedOrgs = [];
-
 class ProductContract extends Contract {
     async InitLedger(ctx){
         await putState(ctx, "Org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
@@ -133,7 +131,9 @@ class ProductContract extends Contract {
 
     async addUser(ctx, org, name, producingRegions, availableRegions, currentRegion, desc){
         // await iMustBeAdmin(ctx);
-        await putState(ctx, org + ":" + name, createPerson("employee", name, producingRegions, availableRegions, currentRegion, desc, false));
+        const person = createPerson("employee", name, producingRegions, availableRegions, currentRegion, desc, false)
+        await putState(ctx, org + ":" + name, person);
+        return JSON.stringify(person);
     }
 
     async blockUser(ctx, org, name){
@@ -143,12 +143,16 @@ class ProductContract extends Contract {
             throw new Error("cant block admins")
         user.isBlocked = true;
         await putState(ctx, org + ":" + name, user);
+        return JSON.stringify(user);
     }
 
     async blockOrg(ctx, org){
         await iMustBeAdmin(ctx);
+        const blockedOrgs = await getState(ctx, "blockedOrgs");
         if( !blockedOrgs.includes(org))
             blockedOrgs.push(org)
+        await putState(ctx, "blockedOrgs", blockedOrgs);
+        return JSON.stringify(blockedOrgs)
     }
 
     async unblockUser(ctx, org, name){
@@ -158,18 +162,24 @@ class ProductContract extends Contract {
             throw new Error("cant unblock admins")
         user.isBlocked = false;
         await putState(ctx, org + ":" + name, user);
+        return JSON.stringify(user)
     }
 
     async unblockOrg(ctx, org){
         await iMustBeAdmin(ctx);
+        const blockedOrgs = await getState(ctx, "blockedOrgs");
         if( blockedOrgs.includes(org))
             blockedOrgs = blockedOrgs.filter( ORG => ORG != org )
+        await putState(ctx, "blockedOrgs", blockedOrgs);
+        return JSON.stringify(blockedOrgs)
     }
 
     async addProductCard(ctx, name, image, desc, availableRegions){
         iMustBeFromThisOrg(ctx, "org2");
         iMustBeNotBlocked(ctx);
-        await putState(ctx, "product:" + ctx.stub.getTxID(), createProduct(name, image, desc, availableRegions));
+        const product = createProduct(name, image, desc, availableRegions)
+        await putState(ctx, "product:" + ctx.stub.getTxID(), product);
+        return JSON.stringify(product)
     }
 
     // note: "availableDistributors" should be array with "org:login" elements !
@@ -202,12 +212,15 @@ class ProductContract extends Contract {
                     user.productList.push(productId)
                     await putState(ctx, availableDistributors[i], user)
             }
+        return JSON.stringify(product)
     }
 
     async addRequest(ctx, productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
         iMustBeFromThisOrg(ctx, "org4");
         iMustBeNotBlocked(ctx);
-        await putState(ctx, "request:" + ctx.stub.getTxID(), createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx)));
+        const request = createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx))
+        await putState(ctx, "request:" + ctx.stub.getTxID(), request);
+        return JSON.stringify(request)
     }
 
     async acceptRequestByProducer(ctx, requestId, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPayment){
@@ -227,6 +240,7 @@ class ProductContract extends Contract {
         request.acceptRequestByProducer = true;
         request.currentState = requestStates[1];
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async acceptRequestByClient(ctx, requestId){
@@ -244,6 +258,7 @@ class ProductContract extends Contract {
         request.acceptRequestByClient = true;
         request.currentState = request.needPrepayment ? requestStates[2] : requestStates[3];
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async payPrepayment(ctx, requestId){
@@ -253,6 +268,7 @@ class ProductContract extends Contract {
         if(requestStates.indexOf(request.currentState) !== 2)
             throw new Error("current state not 2, cant accept prepayment")
         request.currentState = requestStates[3];
+        return JSON.stringify(request)
     }
 
     async rejectRequestByClient(ctx, requestId){
@@ -268,6 +284,7 @@ class ProductContract extends Contract {
         request.acceptRequestByClient = false;
         request.currentState = requestStates[6]
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async incrementRequestStage(ctx, requestId, date){
@@ -296,6 +313,7 @@ class ProductContract extends Contract {
         }
         request.currentState = requestStates[4];
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async acceptRequestByOperator(ctx, requestId){
@@ -306,6 +324,7 @@ class ProductContract extends Contract {
             throw new Error("current state not 4, cant accept request")
         request.currentState = requestStates[5];
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async startReclamation(ctx, requestId, startDate){
@@ -316,6 +335,7 @@ class ProductContract extends Contract {
             throw new Error("current state not 4, cant start reclamation work")
         request.reclamationStartdate = startDate;
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async endReclamation(ctx, requestId, endDate, comment){
@@ -330,6 +350,7 @@ class ProductContract extends Contract {
         request.reclamationComment = comment;
         request.currentState = requestStates[5];
         await putState(ctx, "request:" + requestId, request);
+        return JSON.stringify(request)
     }
 
     async getMe(ctx){
