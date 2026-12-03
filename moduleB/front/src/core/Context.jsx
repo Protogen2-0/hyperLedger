@@ -1,10 +1,9 @@
-import {createContext, useState} from "react";
+import {createContext, useEffect, useState} from "react";
 
 const Context = createContext({});
 
 const ContextProvider = ({children}) => {
 
-    const [name, setName] = useState(localStorage.getItem("name") || "");
     const [user, setUser] = useState(localStorage.getItem("user") || "");
     /*     ^^^^
     {
@@ -18,21 +17,26 @@ const ContextProvider = ({children}) => {
         isBlocked: isBlocked
     }
     */
+
+    useEffect(() => {
+        (async()=>{
+            setUser(JSON.parse(localStorage.getItem("user")));
+        })()
+    },[])
+
     const [token, setToken] = useState("");
 
     const API = "http://localhost:8091";
 
     async function request (method, path, body, token){
         let res;
-        console.log(`______request______${method}, ${path}`);
+        console.log(`request: ${method}, ${path}`);
         try{
-            console.log("r_____1______")
             res = await fetch(API + path, {
                 method: method,
                 headers: {"Content-Type": "application/json", "Authorization": token || ""},
                 body: JSON.stringify(body), // if body = undefined, JSON.stringify will return undefined
             })
-            console.log("r_____2______")
             console.log(JSON.stringify(body))
         }
         catch(e){
@@ -42,18 +46,17 @@ const ContextProvider = ({children}) => {
         }
         const result = await res.json();
         if(!res.ok){
-            console.log("r_____3______")
             console.log(result)
             console.error(result.error);
             throw new Error(result.error);
         }
-        console.log("r_____4______")
         return result;
     }
 
-    const getMe = async (name, token) => {
-        setUser(await request("GET", "/contract/getMe", undefined, token));
-        setName(name);
+    const getMe = async (token) => {
+        const res = await request("GET", "/contract/getMe", undefined, token)
+        setUser(res);
+        localStorage.setItem("user", JSON.stringify(res));
         setToken(token);
     }
 
@@ -67,7 +70,7 @@ const ContextProvider = ({children}) => {
             console.error(e)
         }
         try{
-            await getMe(name, res.token);
+            await getMe(res.token);
         }
         catch(e){
             console.log("error in getMe")
@@ -75,31 +78,22 @@ const ContextProvider = ({children}) => {
         }
     }
 
-    const register = async (org, name, password, producingRegions, availableRegions, currentRegion, desc) => {
+    const register = async (org, role, name, password, producingRegions, availableRegions, currentRegion, desc) => {
         try{
-            console.log("register________1________")
-            const res = await request("POST", "/register", {org, name, password, producingRegions, availableRegions, currentRegion, desc});
-            console.log("reg________2________")
+            const res = await request("POST", "/register", {org, role, name, password, producingRegions, availableRegions, currentRegion, desc});
             if(!res.ok){
-                console.log("reg________3________")
                 console.error(res.message)
             }
-            console.log("reg________4________")
-            await getMe(name, res.token);
-            console.log("reg________5________")
+            await getMe(res.token);
         }
         catch(e){
-            console.log("req________6________")
             console.error(e)
-            throw new Error(e)
         }
     }
 
     const logout = () => {
         setToken("");
-        setName("");
         setUser("");
-        localStorage.removeItem("name");
         localStorage.removeItem("user");
     }
 
@@ -113,7 +107,6 @@ const ContextProvider = ({children}) => {
     }
 
     const values = {
-        name,
         user,
         token,
         getMe,

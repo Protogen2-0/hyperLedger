@@ -34,96 +34,83 @@ function runCommand(org, args){
     }
 }
 
-function register(org, name, password){
+function register(org, role, name, password){
+    console.log("asd")
     runCommand(
         org,
-        ["register", "--id.name", name, "--id.secret", password, "--id.type", "client"]
-    )
-}
-
-function login(org, name, password){
-    console.log("login ________1__________")
+        ["register", "--id.name", name, "--id.secret", password, "--id.type", "client", '--id.attrs', `role=${role}:ecert`]
+    );
+    console.log("runned register");
+    const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp";
     const url = "https://" + encodeURIComponent(name) + ":" + encodeURIComponent(password) + "@localhost:" + ORGS[org].caPort;
-        console.log("_____2______")
-    const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp"
-        console.log("_____3______")
     runCommand(
         org,
         ["enroll", "-u", url, "-M", USERMSP_PATH]
-    )
-        console.log("_____4______")
+    );
+    console.log("runned enroll");
+}
+
+function login(org, name, password){
+    const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp"
+    // const url = "https://" + encodeURIComponent(name) + ":" + encodeURIComponent(password) + "@localhost:" + ORGS[org].caPort;
+    // runCommand(
+    //     org,
+    //     ["enroll", "-u", url, "-M", USERMSP_PATH]
+    // )
     const keyFile = fs.readdirSync(USERMSP_PATH + "/keystore")[0];
-        console.log("_____5______", keyFile, fs.readdirSync(USERMSP_PATH + "/keystore"))
     const token = crypto.randomUUID();
-        console.log("_____6______")
     sessions.set( 
         token,
         {
             org: org,
             certificate: fs.readFileSync(USERMSP_PATH + "/signcerts/cert.pem"),
-            privateKey: crypto.createPrivateKey(fs.readFileSync(USERMSP_PATH + "/keystore/" + keyFile))
+            privateKey: crypto.createPrivateKey(fs.readFileSync(USERMSP_PATH + "/keystore/" + keyFile), {passphrase: password})
         }
     );
-        console.log("end login_____7______", fs.readFileSync(USERMSP_PATH + "/keystore/" + keyFile))
     return token;
 }
 
 const clients = {};
 function grpcClient(org){
-    console.log("grpc _____1_____")
     const tlsCert = fs.readFileSync(ORGANIZATIONS_PATH + "/peerOrganizations/" + org + ".example.com/tlsca/tlsca." + org + ".example.com-cert.pem");
-    console.log("_____2_____")
     if(!clients[org] || !clients[org].tlsCert.equals(tlsCert)){
-        console.log("_____3_____")
         if(clients[org]) 
             clients[org].client.close()
-        console.log("_____4_____")
         clients[org] = {
             tlsCert: tlsCert,
             client: new grpc.Client(ORGS[org].peer, grpc.credentials.createSsl(tlsCert), {
                 "grpc.ssl_target_name_override": "peer0." + org + ".example.com"
             })
         };
-        console.log("end grpc_____5_____")
     }
     return clients[org].client;
 }
 
 async function callContract(type, token, method, args){
-    console.log("contract ______1______")
     const user = sessions.get(token);
-    console.log("______2______")
     if(!user){
-        console.log("contract error______3______")
         throw new Error("требуется вход")
     }
-    console.log("______4______")
     const gateway = fabric.connect({
         client: grpcClient(user.org),
         identity: { mspId: ORGS[user.org].msp, credentials: user.certificate},
         signer: fabric.signers.newPrivateKeySigner(user.privateKey),
         hash: fabric.hash.sha256
     })
-    console.log("______5______")
     try{
-        console.log("______6______")
         const contract = gateway.getNetwork("mychannel").getContract("basic");
-        console.log(`______7______ method ${method}, args:${args}`)
         const result = type === "submit" ? 
             await contract.submit  (method, {arguments: args}) :
             await contract.evaluate(method, {arguments: args})
-        console.log("______8______", result, Buffer.from(result), Buffer.from(result).toString())
         return JSON.parse(Buffer.from(result).toString());
     }
     catch(e){
-        console.log("contract error______9______", e)
         if(e.details){
             console.log(e.details)
         }
         throw new Error(e);
     }
     finally{
-        console.log("end contract______10______")
         gateway.close();
     }
 }
@@ -135,13 +122,9 @@ app.use(express.json());
 
 app.post("/register", async (req, res) => {
     try{
-        console.log("register_____1______")
-        register(req.body.org, req.body.name, req.body.password);
-        console.log("register_____2______")
+        register(req.body.org, req.body.role, req.body.name, req.body.password);
         const token = login(req.body.org, req.body.name, req.body.password);
-        console.log("register_____3______")
-        await callContract("submit", token, "addUser", [req.body.org, req.body.name, JSON.stringify(req.body.producingRegions), JSON.stringify(req.body.availableRegions), req.body.currentRegion, req.body.desc] )
-        console.log("register_____4______")
+        await callContract("submit", token, "addUser", [req.body.org, req.body.role, req.body.name, JSON.stringify(req.body.producingRegions), JSON.stringify(req.body.availableRegions), req.body.currentRegion, req.body.desc] )
         res.json({token: token})
         return;
     }

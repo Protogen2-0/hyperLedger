@@ -1,8 +1,9 @@
 'use strict';
 const {Contract} = require("fabric-contract-api")
 
-function createPerson(role, name, producingRegions, availableRegions, currentRegion, desc, isBlocked){
+function createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, isBlocked, isAdmin){
     return {
+        org: org,
         role: role,
         name: name,
         producingRegions: producingRegions,
@@ -10,7 +11,8 @@ function createPerson(role, name, producingRegions, availableRegions, currentReg
         currentRegion: currentRegion,
         desc: desc,
         productList: [],
-        isBlocked: isBlocked
+        isBlocked: isBlocked,
+        isAdmin: isAdmin
     }
 }
 
@@ -77,36 +79,36 @@ async function putState(ctx, key, value){
     }
 }
 
-// gets "Org1MSP", "Org2MSP"... cuts "MSP" to get org : "Org1", "Org2", then to lower case "org1", "org2"
-function getMyOrg(ctx){
-    return ctx.clientIdentity.getMSPID().replace("MSP", "").toLowerCase(); 
+// gets user's role, "operator", "client" etc
+function getMyRole(ctx){
+    return ctx.clientIdentity.getAttributeValue("role");
 }
 
-// returns current user's login in format "org:login", "org1:ivan", "org2:alex" etc
+// returns current user's login in format "operator:login", "producer:ivan" etc
 function getMyLogin(ctx){
-    return getMyOrg(ctx) + ":" + ctx.clientIdentity.getID().match(/CN=\w+/)[0].substring(3);
+    return getMyRole(ctx) + ":" + ctx.clientIdentity.getID().match(/CN=\w+/)[0].substring(3);
 }
 
-async function isAdmin(ctx){ // key = "org:name"
-    return ( (await getState(ctx, getMyLogin(ctx))) .role ) === "admin"; 
+async function isAdmin(ctx){ // key = "role:name"
+    return ( (await getState(ctx, getMyLogin(ctx))) .isAdmin ); 
 }
 
-// current user must be from "org" org
-function iMustBeFromThisOrg(ctx, org){
-    if( getMyOrg(ctx) !== org)
-        throw new Error("you must be from org : " + org)
+// current user must have role "role"
+function iMustHaveThisRole(ctx, role){
+    if( !ctx.clientIdentity.assertAttributeValue('role', role) )
+        throw new Error("you must have role : " + role)
 }
 
-// current user must be admin (only possible when user is from org1)
+// current user must be admin (possible when user is from org1)
 async function iMustBeAdmin(ctx){
     if( !(await isAdmin(ctx)) ) 
         throw new Error("user is not admin")
-} 
+}
 
-// current user must not be blocked (also counting org block)
+// current user must not be blocked (also counting role block)
 async function iMustBeNotBlocked(ctx){
-    if( (await getState(ctx, "blockedOrgs")).includes(getMyOrg(ctx)) )
-        throw new Error("org you're currently in is blocked")
+    if( (await getState(ctx, "blockedRoles")).includes(getMyRole(ctx)) )
+        throw new Error("your role is blocked")
     if( ( await getState(ctx, getMyLogin(ctx)) ).isBlocked )
         throw new Error("you're blocked")
 }
@@ -121,70 +123,71 @@ const requestStates = [
     "Отменен"
 ]
 
-class ProductContract extends Contract {
-    async InitLedger(ctx){
-        await putState(ctx, "org1:ivan", createPerson("admin",    "ivan", [], [], "", "", false)); // org1 = Operator
-        await putState(ctx, "org2:igor", createPerson("employee", "igor", [], [], "", "first producer", false)); // org2 = Producer
-        // await putState(ctx, "org3:petr", createPerson("employee", "petr", [], [], "", "", false)); // org3 = Distributor
-        // await putState(ctx, "org4:alex", createPerson("employee", "alex", [], [], "", "", false)); // org4 = Client
+class ProductContract extends Contract {                                                                                        //   blocked | admin
+    async InitLedger(ctx){                                                                                                      //      ⌄⌄⌄⌄ | ⌄⌄⌄⌄
+        await putState(ctx, "operator:ivan", createPerson("org1", "operator",  "ivan",    [], [], "moskow",     "operator admin",       false, true));
+        await putState(ctx, "operator:igor", createPerson("org1", "operator",  "igor",    [], [], "chernobil",  "operator employee",    false, false)); 
+        await putState(ctx, "producer:petr", createPerson("org2", "producer",  "petr",    [], [], "mars",       "producer employee",    false, false));
+        await putState(ctx, "distributor",   createPerson("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false, false));
+        await putState(ctx, "client:anton",  createPerson("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false, false));
     }
 
-    async addUser(ctx, org, name, producingRegions, availableRegions, currentRegion, desc){
+    async addUser(ctx, org, role, name, producingRegions, availableRegions, currentRegion, desc){
         // await iMustBeAdmin(ctx);
-        const person = createPerson("employee", name, producingRegions, availableRegions, currentRegion, desc, false)
-        await putState(ctx, org + ":" + name, person);
+        const person = createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, false, false)
+        await putState(ctx, role + ":" + name, person);
         return JSON.stringify(person);
     }
 
-    async blockUser(ctx, org, name){
+    async blockUser(ctx, role, name){
         await iMustBeAdmin(ctx);
-        const user = await getState(ctx, org + ":" + name);
+        const user = await getState(ctx, role + ":" + name);
         if(user.isAdmin)
             throw new Error("cant block admins")
         user.isBlocked = true;
-        await putState(ctx, org + ":" + name, user);
+        await putState(ctx, role + ":" + name, user);
         return JSON.stringify(user);
     }
 
-    async blockOrg(ctx, org){
+    async blockRole(ctx, role){
         await iMustBeAdmin(ctx);
-        const blockedOrgs = await getState(ctx, "blockedOrgs");
-        if( !blockedOrgs.includes(org))
-            blockedOrgs.push(org)
-        await putState(ctx, "blockedOrgs", blockedOrgs);
-        return JSON.stringify(blockedOrgs)
+        const blockedRoles = await getState(ctx, "blockedRoles");
+        if( !blockedRoles.includes(role))
+            blockedRoles.push(role)
+        await putState(ctx, "blockedRoles", blockedRoles);
+        return JSON.stringify(blockedRoles)
     }
 
-    async unblockUser(ctx, org, name){
+    async unblockUser(ctx, role, name){
         await iMustBeAdmin(ctx);
-        const user = await getState(ctx, org + ":" + name);
+        const user = await getState(ctx, role + ":" + name);
         if(user.isAdmin)
             throw new Error("cant unblock admins")
         user.isBlocked = false;
-        await putState(ctx, org + ":" + name, user);
+        await putState(ctx, role + ":" + name, user);
         return JSON.stringify(user)
     }
 
-    async unblockOrg(ctx, org){
+    async unblockRole(ctx, role){
         await iMustBeAdmin(ctx);
-        const blockedOrgs = await getState(ctx, "blockedOrgs");
-        if( blockedOrgs.includes(org))
-            blockedOrgs = blockedOrgs.filter( ORG => ORG != org )
-        await putState(ctx, "blockedOrgs", blockedOrgs);
-        return JSON.stringify(blockedOrgs)
+        const blockedRoles = await getState(ctx, "blockedRoles");
+        if( blockedRoles.includes(role))
+            blockedRoles = blockedRoles.filter( ROLE => ROLE != role )
+        await putState(ctx, "blockedRoles", blockedRoles);
+        return JSON.stringify(blockedRoles)
     }
 
     async addProductCard(ctx, name, image, desc, availableRegions){
-        iMustBeFromThisOrg(ctx, "org2");
+        iMustHaveThisRole(ctx, "producer");
         iMustBeNotBlocked(ctx);
         const product = createProduct(name, image, desc, availableRegions)
         await putState(ctx, "product:" + ctx.stub.getTxID(), product);
         return JSON.stringify(product)
     }
 
-    // note: "availableDistributors" should be array with "org:login" elements !
+    // note: "availableDistributors" should be array with "role:login" elements !
     async acceptProduct(ctx, productId, name, image, desc, availableRegions, minVolume, maxVolume, availableDistributors){
-        iMustBeFromThisOrg(ctx, "org1");
+        iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
         const product = await getState(ctx, "product:" + productId);
         if(product.acceptedByOperator)
@@ -216,7 +219,7 @@ class ProductContract extends Contract {
     }
 
     async addRequest(ctx, productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
-        iMustBeFromThisOrg(ctx, "org4");
+        iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const request = createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx))
         await putState(ctx, "request:" + ctx.stub.getTxID(), request);
@@ -224,7 +227,7 @@ class ProductContract extends Contract {
     }
 
     async acceptRequestByProducer(ctx, requestId, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPayment){
-        iMustBeFromThisOrg(ctx, "org2");
+        iMustHaveThisRole(ctx, "producer");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(request.acceptRequestByProducer) 
@@ -244,7 +247,7 @@ class ProductContract extends Contract {
     }
 
     async acceptRequestByClient(ctx, requestId){
-        iMustBeFromThisOrg(ctx, "org4");
+        iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if( !request.acceptRequestByProducer )
@@ -262,7 +265,7 @@ class ProductContract extends Contract {
     }
 
     async payPrepayment(ctx, requestId){
-        iMustBeFromThisOrg(ctx, "org1");
+        iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(requestStates.indexOf(request.currentState) !== 2)
@@ -272,7 +275,7 @@ class ProductContract extends Contract {
     }
 
     async rejectRequestByClient(ctx, requestId){
-        iMustBeFromThisOrg(ctx, "org4");
+        iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(request.acceptRequestByClient)
@@ -288,7 +291,7 @@ class ProductContract extends Contract {
     }
 
     async incrementRequestStage(ctx, requestId, date){
-        iMustBeFromThisOrg(ctx, "org2");
+        iMustHaveThisRole(ctx, "producer");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(requestStates.indexOf(request.currentState) !== 3)
@@ -317,7 +320,7 @@ class ProductContract extends Contract {
     }
 
     async acceptRequestByOperator(ctx, requestId){
-        iMustBeFromThisOrg(ctx, "org1");
+        iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(requestStates.indexOf(request.currentState) !== 4)
@@ -328,7 +331,7 @@ class ProductContract extends Contract {
     }
 
     async startReclamation(ctx, requestId, startDate){
-        iMustBeFromThisOrg(ctx, "org1");
+        iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(requestStates.indexOf(request.currentState) !== 4)
@@ -339,7 +342,7 @@ class ProductContract extends Contract {
     }
 
     async endReclamation(ctx, requestId, endDate, comment){
-        iMustBeFromThisOrg(ctx, "org1");
+        iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
         if(requestStates.indexOf(request.currentState) !== 4)
