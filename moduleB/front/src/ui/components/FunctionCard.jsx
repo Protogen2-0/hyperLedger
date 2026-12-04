@@ -2,17 +2,25 @@ import {Button, FormControl} from "react-bootstrap";
 import {useContext, useState} from "react";
 import {Context} from "../../core/Context.jsx";
 
-export const FunctionCard = ({actionRU, inputs, action}) => {
+export const FunctionCard = ({actionRU, inputs, action, isPost}) => {
 
-    const {get} = useContext(Context)
+    const {post, get} = useContext(Context)
     const [params, setParams] = useState([])
 
     const createRequest = async (action) => {
         if(Object.keys(params).length !== params.length) {
+            console.log("all params must be filled")
             throw new Error("all params must be filled")
         }
+        let arr = params;
+        params.forEach((param, index)  => {
+            if(param.includes(",")){
+                arr[index] = JSON.stringify(param.split(","))
+            }
+        })
+        setParams(arr);
         console.log(action, params)
-        await get(action, params);
+        isPost ? await post(action, params) : await get(action, params);
     }
 
     return (

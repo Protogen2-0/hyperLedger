@@ -1,4 +1,19 @@
+import {useContext, useEffect} from "react";
+import {Context} from "../../core/Context.jsx";
+
 export const UserCard = ({user}) => {
+
+    const {getMe, token} = useContext(Context)
+
+    useEffect(() => {
+        const id = setTimeout(async () => {
+            await getMe(token)
+        })
+        return () => {
+            clearTimeout(id)
+        }
+    }, [])
+
     return (
         <div className={"container2"}>
             <p className={"container"}>организация: {user.org}</p>

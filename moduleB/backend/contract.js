@@ -1,7 +1,7 @@
 'use strict';
 const {Contract} = require("fabric-contract-api")
 
-function createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, isBlocked, isAdmin){
+function createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, isAdmin){
     return {
         org: org,
         role: role,
@@ -11,12 +11,12 @@ function createPerson(org, role, name, producingRegions, availableRegions, curre
         currentRegion: currentRegion,
         desc: desc,
         productList: [],
-        isBlocked: isBlocked,
+        isBlocked: false,
         isAdmin: isAdmin
     }
 }
 
-function createProduct(name, image, desc, availableRegions){
+function createProduct(name, image, desc, availableRegions, id){
     return{
         name: name,
         image: image,
@@ -26,7 +26,8 @@ function createProduct(name, image, desc, availableRegions){
         acceptedByOperator: null,
         minVolume: null,
         minVolume: null,
-        availableDistributors: null
+        availableDistributors: [],
+        id: id
     }
 }
 
@@ -105,11 +106,15 @@ async function iMustBeAdmin(ctx){
         throw new Error("user is not admin")
 }
 
+// checks whether user is blocked (either directly or his role as a whole)
+async function amIBlocked(ctx){
+    if( await getState(ctx, "blockedRoles").includes(getMyRole(ctx) ) && ( await getState(ctx, getMyLogin(ctx)) ).isBlocked ) 
+        return true;
+}
+
 // current user must not be blocked (also counting role block)
 async function iMustBeNotBlocked(ctx){
-    if( (await getState(ctx, "blockedRoles")).includes(getMyRole(ctx)) )
-        throw new Error("your role is blocked")
-    if( ( await getState(ctx, getMyLogin(ctx)) ).isBlocked )
+    if( amIBlocked(ctx) )
         throw new Error("you're blocked")
 }
 
@@ -123,18 +128,19 @@ const requestStates = [
     "Отменен"
 ]
 
-class ProductContract extends Contract {                                                                                        //   blocked | admin
-    async InitLedger(ctx){                                                                                                      //      ⌄⌄⌄⌄ | ⌄⌄⌄⌄
-        await putState(ctx, "operator:ivan", createPerson("org1", "operator",  "ivan",    [], [], "moskow",     "operator admin",       false, true));
-        await putState(ctx, "operator:igor", createPerson("org1", "operator",  "igor",    [], [], "chernobil",  "operator employee",    false, false)); 
-        await putState(ctx, "producer:petr", createPerson("org2", "producer",  "petr",    [], [], "mars",       "producer employee",    false, false));
-        await putState(ctx, "distributor",   createPerson("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false, false));
-        await putState(ctx, "client:anton",  createPerson("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false, false));
+class ProductContract extends Contract {                                                                                       
+    async InitLedger(ctx){                                                                                                      
+        await putState(ctx, "operator:ivan",    createPerson("org1", "operator",    "ivan",  [], [], "moskow",     "operator admin",       true));
+        await putState(ctx, "operator:igor",    createPerson("org1", "operator",    "igor",  [], [], "chernobil",  "operator employee",    false)); 
+        await putState(ctx, "producer:petr",    createPerson("org2", "producer",    "petr",  [], [], "mars",       "producer employee",    false));
+        await putState(ctx, "distributor:alex", createPerson("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false));
+        await putState(ctx, "client:anton",     createPerson("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false));
+        await putState(ctx, "blockedRoles", []);
     }
 
     async addUser(ctx, org, role, name, producingRegions, availableRegions, currentRegion, desc){
         // await iMustBeAdmin(ctx);
-        const person = createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, false, false)
+        const person = createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, false)
         await putState(ctx, role + ":" + name, person);
         return JSON.stringify(person);
     }
@@ -180,8 +186,9 @@ class ProductContract extends Contract {                                        
     async addProductCard(ctx, name, image, desc, availableRegions){
         iMustHaveThisRole(ctx, "producer");
         iMustBeNotBlocked(ctx);
-        const product = createProduct(name, image, desc, availableRegions)
-        await putState(ctx, "product:" + ctx.stub.getTxID(), product);
+        const id = ctx.stub.getTxID();
+        const product = createProduct(name, image, desc, availableRegions, id)
+        await putState(ctx, "product:" + id, product);
         return JSON.stringify(product)
     }
 
@@ -208,13 +215,21 @@ class ProductContract extends Contract {                                        
             product.availableDistributors = availableDistributors;
         product.acceptedByOperator = true;
         await putState(ctx, "product:" + productId, product);
-        if(Array.isArray(availableDistributors)) 
+        if(Array.isArray(availableDistributors)){
             for(i = 0; i < availableDistributors.length; i++){
                 const user = await getState(ctx, availableDistributors[i]);
-                if( !user.productList.includes(productId) )
+                if( !user.productList.includes(productId) ) {
                     user.productList.push(productId)
                     await putState(ctx, availableDistributors[i], user)
+                }
             }
+        } else {
+            const user = await getState(ctx, availableDistributors);
+            if( !user.productList.includes(productId) ){
+                user.productList.push(productId)
+                await putState(ctx, availableDistributors, user)
+            }
+        }
         return JSON.stringify(product)
     }
 
@@ -357,7 +372,9 @@ class ProductContract extends Contract {                                        
     }
 
     async getMe(ctx){
-        return await getState(ctx, getMyLogin(ctx))
+        const user = await getState(ctx, getMyLogin(ctx));
+        user.isBlocked = amIBlocked(ctx);
+        return user;
     }
     
 }
