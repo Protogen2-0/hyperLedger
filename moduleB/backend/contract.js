@@ -27,11 +27,13 @@ function createProduct(name, image, desc, availableRegions, id){
         minVolume: null,
         minVolume: null,
         availableDistributors: [],
-        id: id
+        id: id,
+        hash: SubtleCrypto.digest("SHA-256", name, image, desc, availableRegions, id)
     }
 }
 
-function createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, client){
+
+function createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, client, id){
     return {
         productName: productName,
         volume: volume,
@@ -42,8 +44,9 @@ function createRequest(productName, volume, deliveryDate, technicalRequirements,
         needPrepayment: needPrepayment,
         client: client,
         currentState: requestStates[0],
-        // производитель может подтверждать заявку
-        acceptedByProducer: null,
+        id: id,
+        // distributor может подтверждать заявку
+        acceptedByDistributor: null,
         // производитель может указать актуальные сведенья
         totalCost: null,
         actualDeliveryDate: null,
@@ -108,8 +111,9 @@ async function iMustBeAdmin(ctx){
 
 // checks whether user is blocked (either directly or his role as a whole)
 async function amIBlocked(ctx){
-    if( await getState(ctx, "blockedRoles").includes(getMyRole(ctx) ) && ( await getState(ctx, getMyLogin(ctx)) ).isBlocked ) 
+    if( ( await getState(ctx, "blockedRoles") ).includes(getMyRole(ctx)) && ( await getState(ctx, getMyLogin(ctx)) ).isBlocked ) 
         return true;
+    return false;
 }
 
 // current user must not be blocked (also counting role block)
@@ -129,18 +133,18 @@ const requestStates = [
 ]
 
 class ProductContract extends Contract {                                                                                       
-    async InitLedger(ctx){                                                                                                      
+    async InitLedger(ctx){                                                                                                 
         await putState(ctx, "operator:ivan",    createPerson("org1", "operator",    "ivan",  [], [], "moskow",     "operator admin",       true));
         await putState(ctx, "operator:igor",    createPerson("org1", "operator",    "igor",  [], [], "chernobil",  "operator employee",    false)); 
         await putState(ctx, "producer:petr",    createPerson("org2", "producer",    "petr",  [], [], "mars",       "producer employee",    false));
         await putState(ctx, "distributor:alex", createPerson("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false));
         await putState(ctx, "client:anton",     createPerson("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false));
-        await putState(ctx, "blockedRoles", []);
+        await putState(ctx, "blockedRoles", []); 
     }
 
     async addUser(ctx, org, role, name, producingRegions, availableRegions, currentRegion, desc){
         // await iMustBeAdmin(ctx);
-        const person = createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, false)
+        const person = createPerson(org, role, name, JSON.parse(producingRegions), JSON.parse(availableRegions), currentRegion, desc, false)
         await putState(ctx, role + ":" + name, person);
         return JSON.stringify(person);
     }
@@ -199,63 +203,59 @@ class ProductContract extends Contract {
         const product = await getState(ctx, "product:" + productId);
         if(product.acceptedByOperator)
             throw new Error("already accepted by operator")
-        if(name) 
-            product.name = name;
-        if(image) 
-            product.image = image;
-        if(desc) 
-            product.desc = desc;
-        if(availableRegions) 
-            product.availableRegions = availableRegions;
-        if(minVolume) 
-            product.minVolume = minVolume;
-        if(maxVolume)
-            product.maxVolume = maxVolume;
-        if(availableDistributors) 
-            product.availableDistributors = availableDistributors;
+        product.name = name;
+        product.image = image;
+        product.desc = desc;
+        product.availableRegions = availableRegions;
+        product.minVolume = minVolume;
+        product.maxVolume = maxVolume;
+        product.availableDistributors = availableDistributors;
         product.acceptedByOperator = true;
         await putState(ctx, "product:" + productId, product);
-        if(Array.isArray(availableDistributors)){
-            for(i = 0; i < availableDistributors.length; i++){
-                const user = await getState(ctx, availableDistributors[i]);
-                if( !user.productList.includes(productId) ) {
+        try{
+            availableDistributors = JSON.parse(availableDistributors)
+        }
+        catch(e){}
+        finally{
+            if(Array.isArray(availableDistributors)){
+                for(i = 0; i < availableDistributors.length; i++){
+                    const user = await getState(ctx, availableDistributors[i]);
+                    if( !user.productList.includes(productId) ) {
+                        user.productList.push(productId)
+                        await putState(ctx, availableDistributors[i], user)
+                    }
+                }
+            } else {
+                const user = await getState(ctx, availableDistributors);
+                if( !user.productList.includes(productId) ){
                     user.productList.push(productId)
-                    await putState(ctx, availableDistributors[i], user)
+                    await putState(ctx, availableDistributors, user)
                 }
             }
-        } else {
-            const user = await getState(ctx, availableDistributors);
-            if( !user.productList.includes(productId) ){
-                user.productList.push(productId)
-                await putState(ctx, availableDistributors, user)
-            }
+            return JSON.stringify(product)
         }
-        return JSON.stringify(product)
     }
 
     async addRequest(ctx, productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
         iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
-        const request = createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx))
-        await putState(ctx, "request:" + ctx.stub.getTxID(), request);
+        const id = ctx.stub.getTxID();
+        const request = createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx), id)
+        await putState(ctx, "request:" + id, request);
         return JSON.stringify(request)
     }
 
-    async acceptRequestByProducer(ctx, requestId, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPayment){
-        iMustHaveThisRole(ctx, "producer");
+    async acceptRequestByDistributor(ctx, requestId, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPayment){
+        iMustHaveThisRole(ctx, "distributor");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
-        if(request.acceptRequestByProducer) 
-            throw new Error("already accepter by producer")
-        if(totalCost) 
-            request.totalCost = totalCost;
-        if(actualDeliveryDate) 
-            request.actualDeliveryDate = actualDeliveryDate;
-        if(actualDeliveryRequirements) 
-            request.actualDeliveryRequirements = actualDeliveryRequirements;
-        if(actualNeedPayment) 
-            request.actualNeedPayment = actualNeedPayment;
-        request.acceptRequestByProducer = true;
+        if(request.acceptedByDistributor) 
+            throw new Error("already accepter by distributor")
+        request.totalCost = totalCost;
+        request.actualDeliveryDate = actualDeliveryDate;
+        request.actualDeliveryRequirements = actualDeliveryRequirements;
+        request.actualNeedPayment = actualNeedPayment;
+        request.acceptedByDistributor = true;
         request.currentState = requestStates[1];
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
@@ -265,15 +265,15 @@ class ProductContract extends Contract {
         iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
-        if( !request.acceptRequestByProducer )
+        if( !request.acceptedByDistributor )
             throw new Error("request must be accepted by producer")
-        if(request.acceptRequestByClient)
+        if(request.acceptedByClient)
             throw new Error("already accepted by client")
-        if(request.acceptRequestByClient === false)
+        if(request.acceptedByClient === false)
             throw new Error("already rejected by client")
         if(request.client != getMyLogin(ctx))
             throw new Error("you're not client that created request")
-        request.acceptRequestByClient = true;
+        request.acceptedByClient = true;
         request.currentState = request.needPrepayment ? requestStates[2] : requestStates[3];
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
@@ -293,13 +293,13 @@ class ProductContract extends Contract {
         iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const request = await getState(ctx, "request:" + requestId);
-        if(request.acceptRequestByClient)
+        if(request.acceptedByClient)
             throw new Error("already accepted by client")
-        if(request.acceptRequestByClient === false)
+        if(request.acceptedByClient === false)
             throw new Error("already rejected by client")
         if(request.client != getMyLogin(ctx))
             throw new Error("you're not client that created request")
-        request.acceptRequestByClient = false;
+        request.acceptedByClient = false;
         request.currentState = requestStates[6]
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
@@ -325,11 +325,11 @@ class ProductContract extends Contract {
         }
         else if(!request.hangedToClientAt){
             request.hangedToClientAt = date;
+            request.currentState = requestStates[4];
         }
         else{
             throw new Error("all stages already completed")
         }
-        request.currentState = requestStates[4];
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
     }
@@ -373,8 +373,8 @@ class ProductContract extends Contract {
 
     async getMe(ctx){
         const user = await getState(ctx, getMyLogin(ctx));
-        user.isBlocked = amIBlocked(ctx);
-        return user;
+        user.isBlocked = await amIBlocked(ctx);
+        return JSON.stringify(user);
     }
     
 }

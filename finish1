@@ -1,0 +1,4 @@
+#!/usr/bin/env bash 
+cd fabric-samples/test-network
+docker rm -f $(docker ps -aq)
+./network.sh down

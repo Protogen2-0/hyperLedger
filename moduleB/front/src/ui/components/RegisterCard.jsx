@@ -1,5 +1,4 @@
-import {Link} from "react-router-dom";
-import {FormControl} from "react-bootstrap";
+import {Button, FormControl} from "react-bootstrap";
 import {useContext, useState} from "react";
 import {Context} from "../../core/Context.jsx";
 
@@ -43,9 +42,9 @@ export const RegisterCard = () => {
             описание
             <FormControl placeholder={"я в кофте черной, драгон мани на правом рукаве, у меня сопли мои, я лысый дрыщавый и злой"} onChange={(e) => setDesc(e.target.value)}/>
             <hr/>
-            <Link onClick={()=> register(org, role, name, password, producingRegions, availableRegions, currentRegion, desc)} className={"btn btn-primary"} to="user">
+            <Button onClick={()=> register(org, role, name, password, producingRegions, availableRegions, currentRegion, desc)}>
                 зарегестрироваться
-            </Link>
+            </Button>
         </div>
     )
 }

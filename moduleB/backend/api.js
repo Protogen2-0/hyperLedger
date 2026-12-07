@@ -35,28 +35,20 @@ function runCommand(org, args){
 }
 
 function register(org, role, name, password){
-    console.log("asd")
     runCommand(
         org,
         ["register", "--id.name", name, "--id.secret", password, "--id.type", "client", '--id.attrs', `role=${role}:ecert`]
     );
-    console.log("runned register");
     const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp";
     const url = "https://" + encodeURIComponent(name) + ":" + encodeURIComponent(password) + "@localhost:" + ORGS[org].caPort;
     runCommand(
         org,
         ["enroll", "-u", url, "-M", USERMSP_PATH]
     );
-    console.log("runned enroll");
 }
 
 function login(org, name, password){
     const USERMSP_PATH = ORGANIZATIONS_PATH + "/peerOrganizations/" + org  + ".example.com/users/" + name + "@" + org + ".example.com/msp"
-    // const url = "https://" + encodeURIComponent(name) + ":" + encodeURIComponent(password) + "@localhost:" + ORGS[org].caPort;
-    // runCommand(
-    //     org,
-    //     ["enroll", "-u", url, "-M", USERMSP_PATH]
-    // )
     const keyFile = fs.readdirSync(USERMSP_PATH + "/keystore")[0];
     const token = crypto.randomUUID();
     sessions.set( 
@@ -107,8 +99,9 @@ async function callContract(type, token, method, args){
     catch(e){
         if(e.details){
             console.log(e.details)
+            throw new Error(e.details[0].message);
         }
-        throw new Error(e);
+        throw new Error(e)
     }
     finally{
         gateway.close();

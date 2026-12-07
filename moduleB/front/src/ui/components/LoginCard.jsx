@@ -1,7 +1,6 @@
-import {FormControl} from "react-bootstrap";
+import {Button, FormControl} from "react-bootstrap";
 import {useContext, useState} from "react";
 import {Context} from "../../core/Context.jsx";
-import {Link} from "react-router-dom";
 
 export const LoginCard = () => {
 
@@ -23,9 +22,9 @@ export const LoginCard = () => {
             пароль
             <FormControl placeholder={"&^s2:3gO^r-gAjF:gM+1s&R_+fF9+&3sF9D^w3"} onChange={(e) => setPassword(e.target.value)}/>
             <hr/>
-            <Link onClick={()=> login(org, name, password)} className={"btn btn-primary"} to="user">
+            <Button onClick={()=> login(org, name, password)}>
                 войти
-            </Link>
+            </Button>
         </div>
     )
 }

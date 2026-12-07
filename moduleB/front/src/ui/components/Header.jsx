@@ -14,7 +14,7 @@ export const Header = () => {
             <Navbar>
                 {user ?
                     <>
-                        <Link to="/user" className={"btn btn-primary"} style={{margin:"10px"}}>страница пользователя</Link>
+                        <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>страница пользователя</Link>
                         {user.role === "operator" &&
                             <Link to="/operator" className={"btn btn-primary"} style={{margin:"10px"}}>страница оператора</Link>
                         }

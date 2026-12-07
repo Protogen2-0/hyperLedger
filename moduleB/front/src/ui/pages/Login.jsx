@@ -1,9 +1,13 @@
-import {useState} from "react";
+import {useContext, useState} from "react";
 import {Header} from "../components/Header.jsx";
 import {RegisterCard} from "../components/RegisterCard.jsx";
 import {LoginCard} from "../components/LoginCard.jsx";
+import {Context} from "../../core/Context.jsx";
+import {UserCard} from "../components/UserCard.jsx";
 
 export const Login = () => {
+
+    const {user} = useContext(Context)
 
     const [isRegistering, setIsRegistering] = useState(true);
 
@@ -11,16 +15,19 @@ export const Login = () => {
         <>
             <Header/>
             <div className="container">
-                {isRegistering ?
-                    <>
-                        <RegisterCard/>
-                        есть аккаунт? <a onClick={()=>setIsRegistering(!isRegistering)} className={"link"} style={{color:"black"}}>войти</a>
-                    </>
+                {user ?
+                    <UserCard user={user} />
                     :
-                    <>
-                        <LoginCard/>
-                        нет аккаунта? <a onClick={()=>setIsRegistering(!isRegistering)} className={"link"} style={{color:"black"}}>зарегестрироваться</a>
-                    </>
+                    isRegistering ?
+                        <>
+                            <RegisterCard/>
+                            есть аккаунт? <a onClick={()=>setIsRegistering(!isRegistering)} className={"link"} style={{color:"black"}}>войти</a>
+                        </>
+                        :
+                        <>
+                            <LoginCard/>
+                            нет аккаунта? <a onClick={()=>setIsRegistering(!isRegistering)} className={"link"} style={{color:"black"}}>зарегестрироваться</a>
+                        </>
                 }
             </div>
         </>
