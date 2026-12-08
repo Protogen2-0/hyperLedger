@@ -1,69 +1,75 @@
 'use strict';
-const {Contract} = require("fabric-contract-api")
+const {Contract} = require("fabric-contract-api");
+const crypto = require('crypto');
 
-function createPerson(org, role, name, producingRegions, availableRegions, currentRegion, desc, isAdmin){
-    return {
-        org: org,
-        role: role,
-        name: name,
-        producingRegions: producingRegions,
-        availableRegions: availableRegions,
-        currentRegion: currentRegion,
-        desc: desc,
-        productList: [],
-        isBlocked: false,
-        isAdmin: isAdmin
+class Person{
+    constructor(org, role, name, producingRegions, availableRegions, currentRegion, desc, isAdmin){
+        this.org = org;
+        this.role = role;
+        this.name = name;
+        this.producingRegions = producingRegions;
+        this.availableRegions = availableRegions;
+        this.currentRegion = currentRegion;
+        this.desc = desc;
+        this.productList = [];
+        this.isBlocked = false;
+        this.isAdmin = isAdmin;
     }
 }
 
-function createProduct(name, image, desc, availableRegions, id){
-    return{
-        name: name,
-        image: image,
-        desc: desc,
-        availableRegions: availableRegions,
+class Product{
+    constructor(name, image, desc, availableRegions, id){
+        this.name = name;
+        this.image = image;
+        this.desc = desc;
+        this.availableRegions = availableRegions;
         // оператор при подтверждении может указать эти параметры
-        acceptedByOperator: null,
-        minVolume: null,
-        minVolume: null,
-        availableDistributors: [],
-        id: id,
-        hash: SubtleCrypto.digest("SHA-256", name, image, desc, availableRegions, id)
+        this.acceptedByOperator = null;
+        this.minVolume = null;
+        this.minVolume = null;
+        this.availableDistributors = [];
+        this.id = id;
     }
 }
 
-
-function createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, client, id){
-    return {
-        productName: productName,
-        volume: volume,
-        deliveryDate: deliveryDate,
-        technicalRequirements: technicalRequirements,
-        deliveryRequirements: deliveryRequirements,
-        deliveryAddress: deliveryAddress,
-        needPrepayment: needPrepayment,
-        client: client,
-        currentState: requestStates[0],
-        id: id,
+class Request{
+    constructor(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, client, id) {
+        this.productName = productName;
+        this.volume = volume;
+        this.deliveryDate = deliveryDate;
+        this.technicalRequirements = technicalRequirements;
+        this.deliveryRequirements = deliveryRequirements;
+        this.deliveryAddress = deliveryAddress;
+        this.needPrepayment = needPrepayment;
+        this.client = client;
+        this.currentState = requestStates[0];
+        this.id = id;
         // distributor может подтверждать заявку
-        acceptedByDistributor: null,
+        this.acceptedByDistributor = null;
         // производитель может указать актуальные сведенья
-        totalCost: null,
-        actualDeliveryDate: null,
-        actualDeliveryRequirements: null,
-        actualNeedPayment: null,
+        this.totalCost = null;
+        this.actualDeliveryDate = null;
+        this.actualDeliveryRequirements = null;
+        this.actualNeedPayment = null;
         // клиент может отказаться от закаказа (случайное создание, предложенные произвоителем параметры не удовлетворяют и тп)
-        acceptedByClient: null,
+        this.acceptedByClient = null;
         // этапы поставки, указываются их даты
-        productionAt: null,
-        productAtTheBorderAt: null,
-        customsProcedureAt: null,
-        deliveredToCustomerAt: null,
-        hangedToClientAt: null,
+        this.productionAt = null;
+        this.productAtTheBorderAt = null;
+        this.customsProcedureAt = null;
+        this.deliveredToCustomerAt = null;
+        this.hangedToClientAt = null;
         // оператор может провести ре-кла-ма-ци-онные работы 
-        reclamationStartdate: null,
-        reclamationEndDate: null,
-        reclamationComment: null
+        this.reclamationStartdate = null;
+        this.reclamationEndDate = null;
+        this.reclamationComment = null;
+        const hash = crypto.createHash("sha256");
+        hash.update(JSON.stringify([
+            this.productName, this.volume, this.deliveryDate, this.technicalRequirements, this.deliveryRequirements, 
+            this.deliveryAddress, this.needPrepayment, this.client, this.currentState, this.id
+        ]))
+        this.hash = hash.digest("utf8")
+        this.commentHash = null;
     }
 }
 
@@ -134,11 +140,11 @@ const requestStates = [
 
 class ProductContract extends Contract {                                                                                       
     async InitLedger(ctx){                                                                                                 
-        await putState(ctx, "operator:ivan",    createPerson("org1", "operator",    "ivan",  [], [], "moskow",     "operator admin",       true));
-        await putState(ctx, "operator:igor",    createPerson("org1", "operator",    "igor",  [], [], "chernobil",  "operator employee",    false)); 
-        await putState(ctx, "producer:petr",    createPerson("org2", "producer",    "petr",  [], [], "mars",       "producer employee",    false));
-        await putState(ctx, "distributor:alex", createPerson("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false));
-        await putState(ctx, "client:anton",     createPerson("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false));
+        await putState(ctx, "operator:ivan",    new Person("org1", "operator",    "ivan",  [], [], "moskow",     "operator admin",       true));
+        await putState(ctx, "operator:igor",    new Person("org1", "operator",    "igor",  [], [], "chernobil",  "operator employee",    false)); 
+        await putState(ctx, "producer:petr",    new Person("org2", "producer",    "petr",  [], [], "mars",       "producer employee",    false));
+        await putState(ctx, "distributor:alex", new Person("org2", "distributor", "alex",  [], [], "black hole", "distributor employee", false));
+        await putState(ctx, "client:anton",     new Person("org2", "client",      "anton", [], [], "atom",       "OMG CLIENT",           false));
         await putState(ctx, "blockedRoles", []); 
     }
 
@@ -191,12 +197,12 @@ class ProductContract extends Contract {
         iMustHaveThisRole(ctx, "producer");
         iMustBeNotBlocked(ctx);
         const id = ctx.stub.getTxID();
-        const product = createProduct(name, image, desc, availableRegions, id)
+        const product = new Product(name, image, desc, availableRegions, id)
         await putState(ctx, "product:" + id, product);
         return JSON.stringify(product)
     }
 
-    // note: "availableDistributors" should be array with "role:login" elements !
+    // note: "availableDistributors" should contain "role:login" element(s) !
     async acceptProduct(ctx, productId, name, image, desc, availableRegions, minVolume, maxVolume, availableDistributors){
         iMustHaveThisRole(ctx, "operator");
         iMustBeNotBlocked(ctx);
@@ -216,31 +222,29 @@ class ProductContract extends Contract {
             availableDistributors = JSON.parse(availableDistributors)
         }
         catch(e){}
-        finally{
-            if(Array.isArray(availableDistributors)){
-                for(i = 0; i < availableDistributors.length; i++){
-                    const user = await getState(ctx, availableDistributors[i]);
-                    if( !user.productList.includes(productId) ) {
-                        user.productList.push(productId)
-                        await putState(ctx, availableDistributors[i], user)
-                    }
-                }
-            } else {
-                const user = await getState(ctx, availableDistributors);
-                if( !user.productList.includes(productId) ){
+        if(Array.isArray(availableDistributors)){
+            for(i = 0; i < availableDistributors.length; i++){
+                const user = await getState(ctx, availableDistributors[i]);
+                if( !user.productList.includes(productId) ) {
                     user.productList.push(productId)
-                    await putState(ctx, availableDistributors, user)
+                    await putState(ctx, availableDistributors[i], user)
                 }
             }
-            return JSON.stringify(product)
+        } else {
+            const user = await getState(ctx, availableDistributors);
+            if( !user.productList.includes(productId) ){
+                user.productList.push(productId)
+                await putState(ctx, availableDistributors, user)
+            }
         }
+        return JSON.stringify(product)
     }
 
     async addRequest(ctx, productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
         iMustHaveThisRole(ctx, "client");
         iMustBeNotBlocked(ctx);
         const id = ctx.stub.getTxID();
-        const request = createRequest(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx), id)
+        const request = new Request(productName, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, getMyLogin(ctx), id)
         await putState(ctx, "request:" + id, request);
         return JSON.stringify(request)
     }
@@ -257,6 +261,13 @@ class ProductContract extends Contract {
         request.actualNeedPayment = actualNeedPayment;
         request.acceptedByDistributor = true;
         request.currentState = requestStates[1];
+        const hash = crypto.createHash("sha256")
+        hash.update(JSON.stringify([
+            this.productName, this.volume, this.deliveryDate, this.technicalRequirements, this.deliveryRequirements, this.deliveryAddress, this.needPrepayment, 
+            this.client, this.currentState, this.id, this.totalCost, this.actualDeliveryDate, this.actualDeliveryRequirements, this.actualNeedPayment
+        ]
+        ))
+        request.hash = hash.digest("SHA-256");
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
     }
@@ -367,6 +378,7 @@ class ProductContract extends Contract {
         request.reclamationEndDate = endDate;
         request.reclamationComment = comment;
         request.currentState = requestStates[5];
+        request.commentHash = SubtleCrypto.digest("SHA-256", reclamationComment);
         await putState(ctx, "request:" + requestId, request);
         return JSON.stringify(request)
     }

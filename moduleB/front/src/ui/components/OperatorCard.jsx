@@ -26,14 +26,14 @@ export const OperatorCard = ({user}) => {
                 <>
                     <h1>Действия для админа:</h1>
                     {adminActions.map((action, index) => (
-                        <FunctionCard actionRU={adminActionsRU[index]} inputs={inputs[index]} action={action} isPost={true} />
+                        <FunctionCard actionRU={adminActionsRU[index]} inputs={inputs[index]} action={action} isPost={true} key={index}/>
                     ))}
                 </>
                 :
                 <>
                     <h1>Действия для оператора:</h1>
                     {actions.map((action, index) => (
-                        <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index + 4]} action={action} isPost={true} />
+                        <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index + 4]} action={action} isPost={true} key={index}/>
                     ))}
                 </>
             }

@@ -15,7 +15,7 @@ export const ClientCard = () => {
         <div className="container2">
             <h1>Действия для клиента:</h1>
             {actions.map((action, index) => (
-                <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index]} action={action} isPost={true} />
+                <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index]} action={action} isPost={true} key={index}/>
             ))}
         </div>
     )

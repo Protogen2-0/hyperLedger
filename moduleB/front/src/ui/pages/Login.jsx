@@ -9,7 +9,7 @@ export const Login = () => {
 
     const {user} = useContext(Context)
 
-    const [isRegistering, setIsRegistering] = useState(true);
+    const [isRegistering, setIsRegistering] = useState(false);
 
     return (
         <>

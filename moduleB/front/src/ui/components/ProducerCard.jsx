@@ -14,7 +14,7 @@ export const ProducerCard = () => {
         <div className="container2">
             <h1>Действия для производителя:</h1>
             {actions.map((action, index) => (
-                <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index]} action={action} isPost={true} />
+                <FunctionCard actionRU={actionsRU[index]} inputs={inputs[index]} action={action} isPost={true} key={index}/>
             ))}
         </div>
     )

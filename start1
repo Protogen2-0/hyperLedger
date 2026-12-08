@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 cd fabric-samples/test-network
 ./network.sh down
+docker rm -f $(docker ps -aq)
 ./network.sh createChannel -ca -s couchdb
 ./network.sh deployCC -ccp ../../moduleB/backend/ -ccl javascript -cci InitLedger
 
