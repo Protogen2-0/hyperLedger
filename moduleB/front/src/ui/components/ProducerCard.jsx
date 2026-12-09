@@ -2,7 +2,7 @@ import {FunctionCard} from "./FunctionCard.jsx";
 
 export const ProducerCard = () => {
 
-    const actions = ["addProductCard", "incrementRequestStage"]
+    const actions = ["addProduct", "incrementStage"]
     const actionsRU = ["создать продукт", "пройти этап доставки"]
 
     const inputs = [

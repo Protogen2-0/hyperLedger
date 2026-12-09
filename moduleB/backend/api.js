@@ -115,10 +115,10 @@ app.use(express.json());
 
 app.post("/register", async (req, res) => {
     try{
+        const user = await callContract("submit", req.headers.authorization, "addUser", 
+            [req.body.login, req.body.orgName, req.body.type, req.body.desc, req.body.regions, req.body.contacts] )
         register(req.body.org, req.body.role, req.body.name, req.body.password);
-        const token = login(req.body.org, req.body.name, req.body.password);
-        await callContract("submit", token, "addUser", [req.body.org, req.body.role, req.body.name, JSON.stringify(req.body.producingRegions), JSON.stringify(req.body.availableRegions), req.body.currentRegion, req.body.desc] )
-        res.json({token: token})
+        res.json(user)
         return;
     }
     catch(e){

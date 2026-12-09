@@ -15,7 +15,7 @@ export const Header = () => {
                 {user ?
                     <>
                         <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>страница пользователя</Link>
-                        {user.role === "operator" &&
+                        {(user.role === "operator" || user.role === "admin") &&
                             <Link to="/operator" className={"btn btn-primary"} style={{margin:"10px"}}>страница оператора</Link>
                         }
                         {user.role === "client" &&
@@ -31,7 +31,7 @@ export const Header = () => {
                     </>
                     :
                     <>
-                        <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>регистрация/вход</Link>
+                        <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>вход</Link>
                     </>
                 }
             </Navbar>

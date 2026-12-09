@@ -6,16 +6,16 @@ const ContextProvider = ({children}) => {
 
     const [user, setUser] = useState(localStorage.getItem("user") || "");
     /*     ^^^^
-    {
-        role: role,
-        name: name,
-        producingRegions: "[...]",
-        availableRegions: "[...]",
-        currentRegion: currentRegion,
-        desc: desc,
-        productList: "[...]",
-        isBlocked: isBlocked
-    }
+        {
+            "blocked": false,
+            "contacts": "bebrazxc@mail.com",
+            "desc": "another operator",
+            "login": "igor",
+            "orgName": "operators1",
+            "products": [],
+            "regions": [],
+            "role": "operator"
+        }
     */
 
     useEffect(() => {
@@ -84,7 +84,7 @@ const ContextProvider = ({children}) => {
             if(!res.ok){
                 console.error(res.message)
             }
-            await getMe(res.token);
+            // await getMe(res.token);
         }
         catch(e){
             console.error(e)

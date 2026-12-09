@@ -33,7 +33,7 @@ create_employee() {  # create_employee <роль> <имя> <пароль>
 
 }
 
-create_admin operator ivan 123
+create_admin admin ivan 123
 create_admin operator igor 123
 create_employee producer petr 123
 create_employee distributor alex 123
