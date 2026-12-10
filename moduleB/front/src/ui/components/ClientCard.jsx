@@ -2,7 +2,7 @@ import {FunctionCard} from "./FunctionCard.jsx";
 
 export const ClientCard = () => {
 
-    const actions = ["addRequest", "acceptRequestByClient", "rejectRequestByClient"]
+    const actions = ["addRequest", "acceptRequest", "rejectRequest"]
     const actionsRU = ["создать запрос", "потвердить заявку", "отклонить заявку"]
 
     const inputs = [

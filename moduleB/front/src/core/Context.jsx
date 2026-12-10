@@ -61,34 +61,13 @@ const ContextProvider = ({children}) => {
     }
 
     const login = async (org, name, password) => {
-        let res;
-        try{
-            res = await request("POST", "/login", {org, name, password}, token);
-        }
-        catch(e){
-            console.log("error in request")
-            console.error(e)
-        }
-        try{
-            await getMe(res.token);
-        }
-        catch(e){
-            console.log("error in getMe")
-            console.error(e)
-        }
+        let res = await request("POST", "/login", {org, name, password}, token);
+        await getMe(res.token);
     }
 
     const register = async (org, role, login, password, orgName, type, desc, regions, contacts) => {
-        try{
-            console.log({org, role, login, password, orgName, type, desc, regions, contacts}, token)
-            const res = await request("POST", "/register", {org, role, login, password, orgName, type, desc, regions, contacts}, token);
-            if(!res.ok){
-                console.error(res.message)
-            }
-        }
-        catch(e){
-            console.error(e)
-        }
+        console.log({org, role, login, password, orgName, type, desc, regions, contacts}, token)
+        await request("POST", "/register", {org, role, login, password, orgName, type, desc, regions, contacts}, token);
     }
 
     const logout = () => {

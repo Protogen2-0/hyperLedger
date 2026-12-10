@@ -33,7 +33,7 @@ export const FunctionCard = ({actionRU, inputs, action, isPost}) => {
                         let arr = params;
                         arr[index] = e.target.value;
                         setParams(arr);
-                    }} name={input}/>
+                    }} name={action}/>
                 </div>
             ))}
             <Button onClick={async() => await createRequest(action)}>{actionRU}</Button>

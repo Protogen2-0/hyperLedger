@@ -12,7 +12,7 @@ const requestStates = {
     succeded: "завершен",
     canceledByClient: "отклонено клиентом",
     canceledByDistributor: "отклонено дистрибутором"
-}
+};
 
 const stages = {
     production: "производство продукции",
@@ -20,7 +20,7 @@ const stages = {
     customsProcedure: "прохождение таможенной процедуры",
     deliveredToCustomer: "Доставка груза до заказчика",
     hangedToClient: "передача груза покупателю"
-}
+};
 
 async function get(ctx, key1, key2){
     const res = await ctx.stub.getState(ctx.stub.createCompositeKey(key1, [key2]));
@@ -37,7 +37,7 @@ async function put(ctx, key1, key2, data){
 
 async function getRequestIndex(ctx, request){
     const requests = await get(ctx, "request", "requests");
-    return requests.indexOf(request), requests;
+    return [requests.indexOf(request), requests];
 }
 
 async function putRequest(ctx, requests, request, index){
@@ -151,7 +151,7 @@ class MyContract extends Contract {
             availableRegions, 
             id, 
             producer: await get( ctx, "user", await getMyLogin(ctx) )
-        }
+        };
         const products = await get(ctx, "product", "products");
         products.push(product);
         await put(ctx, "product", "products", products);
@@ -165,6 +165,11 @@ class MyContract extends Contract {
         const products = await get(ctx, "product", "products");
         const index = products.indexOf(product);
         Object.assign(product, {name, image, desc, availableRegions, minVolume, maxVolume, distributors});
+        try{
+            distributors = JSON.parse(distributors);
+        } catch(e){
+            distributors = [distributors]
+        }
         for(const distributor of distributors){
             const user = await get(ctx, "user", distributor);
             mustBeTrue(user !== null, `distributor ${distributor} doesnt exist`);
@@ -178,7 +183,7 @@ class MyContract extends Contract {
 
     /* заявка клиента */
 
-    async addClientRequest(ctx, name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
+    async addRequest(ctx, name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
         iMustHaveThisRole(ctx, "client");
         const id = ctx.stub.getTxID();
         const request = {
@@ -193,24 +198,24 @@ class MyContract extends Contract {
             client: getMyLogin(ctx),
             hash: getHash([name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, id, this.client]),
             state: requestStates.waitingForDistributerAccept
-        }
+        };
         const requests = await get(ctx, "request", "requests");
         requests.push(request);
         await put(ctx, "request", "requests", requests);
         return await put(ctx, "request", id, request);
     }
 
-    async upgradeRequest(ctx, id, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPrePayment){
+    async upgradeRequest(ctx, id, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPrepayment){
         iMustHaveThisRole(ctx, "distributor");
         const request = await get(ctx, "request", id);
-        mustBeTrue(request !== null, `client request ${id} doesnt exist`);
+        mustBeTrue( request , `client request ${id} doesnt exist`);
         mustBeTrue(request.state === requestStates.waitingForDistributerAccept, `request ${id} already accepted by distributor or canceled`);
         const [index, requests] = await getRequestIndex(ctx, request);
         Object.assign(request, {
             totalCost,
             deliveryDate: actualDeliveryDate, 
             deliveryRequirements: actualDeliveryRequirements, 
-            needPrePayment: actualNeedPrePayment, 
+            needPrepayment: actualNeedPrepayment, 
             state: requestStates.waitingForClientAccept,
             hash: getHash([this.name, this.volume, this.deliveryDate, this.technicalRequirements, this.deliveryRequirements, this.deliveryAddress, this.needPrepayment, this.id, this.client, this.totalCost])
         });
@@ -224,7 +229,7 @@ class MyContract extends Contract {
         mustBeTrue(request !== null, `client request ${id} doesnt exist`);
         mustBeTrue(request.state === requestStates.waitingForClientAccept, `request ${id} NOT accepted by distributor or already accepted by client or canceled`);
         const [index, requests] = await getRequestIndex(ctx, request);
-        request.needPrePayment ? 
+        request.needPrepayment ? 
             Object.assign(request, { state: requestStates.waitingForPrePayment })
             :
             Object.assign(request, { state: requestStates.executing, history:[], stage: stages.production});
