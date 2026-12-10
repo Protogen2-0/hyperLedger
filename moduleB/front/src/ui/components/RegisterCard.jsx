@@ -6,45 +6,31 @@ export const RegisterCard = () => {
 
     const {register} = useContext(Context)
 
-    const [org, setOrg] = useState("")
-    const [role, setRole] = useState("")
-    const [name, setName] = useState("")
-    const [password, setPassword] = useState("")
-    const [producingRegions, setProducingRegions] = useState([])
-    const [availableRegions, setAvailableRegions] = useState([])
-    const [currentRegion, setCurrentRegion] = useState("")
-    const [desc, setDesc] = useState("")
+    const [params, setParams] = useState([]);
 
     return (
-        <div>
-            <h2>Регистрация</h2>
-            организация
-            <FormControl placeholder={"org2"} onChange={(e) => setOrg(e.target.value)}/>
-            <hr/>
-            роль
-            <FormControl placeholder={"client"} onChange={(e) => setRole(e.target.value)}/>
-            <hr/>
-            имя
-            <FormControl placeholder={"igor"} onChange={(e) => setName(e.target.value)}/>
-            <hr/>
-            пароль
-            <FormControl placeholder={"&^s2:3gO^r-gAjF:gM+1s&R_+fF9+&3sF9D^w3"} onChange={(e) => setPassword(e.target.value)}/>
-            <hr/>
-            регионы производства (если имеются)
-            <FormControl placeholder={"москоу,мадагаскар"} onChange={(e) => setProducingRegions(e.target.value.split(","))}/>
-            <hr/>
-            регионы поставки (если имеются)
-            <FormControl placeholder={"ИСПАНЦЫ"} onChange={(e) => setAvailableRegions(e.target.value.split(","))}/>
-            <hr/>
-            текущий регион
-            <FormControl placeholder={"bebrakurva"} onChange={(e) => setCurrentRegion(e.target.value)}/>
-            <hr/>
-            описание
-            <FormControl placeholder={"я в кофте черной, драгон мани на правом рукаве, у меня сопли мои, я лысый дрыщавый и злой"} onChange={(e) => setDesc(e.target.value)}/>
-            <hr/>
-            <Button onClick={()=> register(org, role, name, password, producingRegions, availableRegions, currentRegion, desc)}>
-                зарегестрироваться
-            </Button>
-        </div>
+        <>
+            <h1>Действия для админа:</h1>
+            <div className="container">
+                <h2>зарегестрировать пользователя</h2>
+                {
+                    ["организация(org1,org2)", "роль", "имя(логин)","пароль", "название организации", "тип организации(operator\\distributor...)", "описание", "регион(ы)", "контактные данные"]
+                        .map((input, index) => (
+                            <div key={index}>
+                                <p>{input}</p>
+                                <FormControl onChange={e => {
+                                    let arr = params;
+                                    arr[index] = e.target.value;
+                                    setParams(arr);
+                                }} name={input}/>
+                            </div>
+                        ))
+                }
+                <Button onClick={async() => {
+                    console.log(...params)
+                    await register(...params)
+                }}>зарегестрировать пользователя</Button>
+            </div>
+        </>
     )
 }

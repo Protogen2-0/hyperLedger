@@ -12,7 +12,7 @@ const requestStates = {
     succeded: "завершен",
     canceledByClient: "отклонено клиентом",
     canceledByDistributor: "отклонено дистрибутором"
-};
+}
 
 const stages = {
     production: "производство продукции",
@@ -20,55 +20,53 @@ const stages = {
     customsProcedure: "прохождение таможенной процедуры",
     deliveredToCustomer: "Доставка груза до заказчика",
     hangedToClient: "передача груза покупателю"
-};
+}
 
 async function get(ctx, key1, key2){
     const res = await ctx.stub.getState(ctx.stub.createCompositeKey(key1, [key2]));
-    if(!res || !res.length)
+    if(!res || !res.length){
         return null;
+    }
     return JSON.parse( res.toString() );
-};
+}
 
 async function put(ctx, key1, key2, data){
-    await ctx.stub.putState( ctx.stub.createCompositeKey(key1, [key2]), Buffer.from(JSON.stringify(data)) );
+    await ctx.stub.putState(ctx.stub.createCompositeKey(key1, [key2]), Buffer.from(JSON.stringify(data)));
     return JSON.stringify(data);
-};
+}
 
 async function getRequestIndex(ctx, request){
     const requests = await get(ctx, "request", "requests");
-    return requests.indexOf(request), requests
+    return requests.indexOf(request), requests;
 }
 
 async function putRequest(ctx, requests, request, index){
-    requests[index] = request
+    requests[index] = request;
     await put(ctx, "request", "requests", requests); 
 }
 
 function getMyRole(ctx){
     return ctx.clientIdentity.getAttributeValue("role");
-};
+}
 
 function mustBeTrue(cond, message){
-    if(!cond)
+    if(!cond){
         throw new Error(message);
-};
+    }
+}
 
 function getMyLogin(ctx){
     return ctx.clientIdentity.getID().match(/CN=\w+/)[0].substring(3);
-};
+}
 
 function getHash(data){
     return crypto.createHash("sha256").update(JSON.stringify(data)).digest("hex");
-};
+}
 
 function iMustHaveThisRole(ctx, ...role){
-    const role_ = getMyRole(ctx)
-    mustBeTrue( role.includes(role_), `user must have ${role} role, current role: ${role_}, user is: ${getMyLogin(ctx)}`)
-};
-
-function iMustBeAdmin(ctx){
-    iMustHaveThisRole(ctx, "admin");
-};
+    const role_ = getMyRole(ctx);
+    mustBeTrue( role.includes(role_), `user must have ${role} role, current role: ${role_}, user is: ${getMyLogin(ctx)}`);
+}
 
 class MyContract extends Contract {
 
@@ -96,12 +94,12 @@ class MyContract extends Contract {
 
         await put(ctx, "product", "products", []);
         await put(ctx, "request", "requests", []);
-    };
+    }
 
     /* создание пользователей/организаций, редактирование/блокировка аккаунтов */
 
     async addUser(ctx, login, orgName, type, desc, regions, contacts){
-        iMustBeAdmin(ctx);
+        iMustHaveThisRole(ctx, "admin");
         mustBeTrue( (await get(ctx, "user", login)) === null, `user ${login} already exists` );
         let org = await get(ctx, "org", orgName);
         if( org === null ){
@@ -112,34 +110,34 @@ class MyContract extends Contract {
         }
         await put(ctx, "org", orgName, org);
         return await put(ctx, "user", { login, role: getMyRole(ctx), orgName, desc, regions, contacts });
-    };
+    }
 
     async addOrg(ctx, orgName, type, users = []){
         return await put(ctx, "org", orgName, { orgName, type, users, blocked: false });
-    };
+    }
 
     async blockUser(ctx, login, isBlocked){
-        iMustBeAdmin(ctx);
+        iMustHaveThisRole(ctx, "admin");
         const user = await get(ctx, "user", login);
         mustBeTrue( user !== null, `user ${login} is not found` );
         user.blocked = isBlocked;
         return await put(ctx, "user", login, user);
-    };
+    }
 
     async blockOrg(ctx, orgName, isBlocked){
-        iMustBeAdmin(ctx);
+        iMustHaveThisRole(ctx, "admin");
         const org = await get(ctx, "org", orgName);
         mustBeTrue( org !== null, `org ${orgName} is not found` );
         org.blocked = isBlocked;
         return await put(ctx, "org", orgName, org);
-    };
+    }
 
     async editUser(ctx, login, desc, regions, contacts){
-        iMustBeAdmin(ctx);
+        iMustHaveThisRole(ctx, "admin");
         const user = await get(ctx, "user", login);
         Object.assign(user, {desc, regions, contacts});
         return await put(ctx, "user", login, user);
-    };
+    }
 
     /* продукция */
 
@@ -153,12 +151,12 @@ class MyContract extends Contract {
             availableRegions, 
             id, 
             producer: await get( ctx, "user", await getMyLogin(ctx) )
-        };
+        }
         const products = await get(ctx, "product", "products");
         products.push(product);
         await put(ctx, "product", "products", products);
         return await put(ctx, "product", id, product);
-    };
+    }
 
     async acceptProduct(ctx, id, name, image, desc, availableRegions, minVolume, maxVolume, distributors){
         iMustHaveThisRole(ctx, "admin", "operator");
@@ -172,11 +170,11 @@ class MyContract extends Contract {
             mustBeTrue(user !== null, `distributor ${distributor} doesnt exist`);
             user.products.push(id);
             await put(ctx, "user", distributor, user);
-        };
+        }
         products[index] = product;
         await put(ctx, "product", "products", products);
         return await put(ctx, "product", id, product);
-    };
+    }
 
     /* заявка клиента */
 
@@ -195,12 +193,12 @@ class MyContract extends Contract {
             client: getMyLogin(ctx),
             hash: getHash([name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, id, this.client]),
             state: requestStates.waitingForDistributerAccept
-        };
+        }
         const requests = await get(ctx, "request", "requests");
         requests.push(request);
         await put(ctx, "request", "requests", requests);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async upgradeRequest(ctx, id, totalCost, actualDeliveryDate, actualDeliveryRequirements, actualNeedPrePayment){
         iMustHaveThisRole(ctx, "distributor");
@@ -214,25 +212,25 @@ class MyContract extends Contract {
             deliveryRequirements: actualDeliveryRequirements, 
             needPrePayment: actualNeedPrePayment, 
             state: requestStates.waitingForClientAccept,
-            hash: getHash([])
+            hash: getHash([this.name, this.volume, this.deliveryDate, this.technicalRequirements, this.deliveryRequirements, this.deliveryAddress, this.needPrepayment, this.id, this.client, this.totalCost])
         });
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async acceptRequest(ctx, id){
         iMustHaveThisRole(ctx, "client");
         const request = await get(ctx, "request", id);
         mustBeTrue(request !== null, `client request ${id} doesnt exist`);
-        mustBeTrue(request.state === requestStates.waitingForClientAccept, `request ${id} NOT accepted by distributor or already accepted by client or canceled`)
+        mustBeTrue(request.state === requestStates.waitingForClientAccept, `request ${id} NOT accepted by distributor or already accepted by client or canceled`);
         const [index, requests] = await getRequestIndex(ctx, request);
         request.needPrePayment ? 
             Object.assign(request, { state: requestStates.waitingForPrePayment })
             :
-            Object.assign(request, { state: requestStates.executing, history:[], stage: stages.production})
+            Object.assign(request, { state: requestStates.executing, history:[], stage: stages.production});
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async rejectRequest(ctx, id){
         iMustHaveThisRole(ctx, "client", "distributor");
@@ -250,13 +248,13 @@ class MyContract extends Contract {
         });
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async payPrepayment(ctx, id){
         iMustHaveThisRole(ctx, "operator");
         const request = await get(ctx, "request", id);
         mustBeTrue(request !== null, `client request ${id} doesnt exist`);
-        mustBeTrue(request.state === requestStates.waitingForPrePayment, `request ${id} already prepayed or havent accepted by client`)
+        mustBeTrue(request.state === requestStates.waitingForPrePayment, `request ${id} already prepayed or havent accepted by client`);
         const [index, requests] = await getRequestIndex(ctx, request);
         Object.assign(request, {
             state: requestStates.executing,
@@ -265,7 +263,7 @@ class MyContract extends Contract {
         });
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async incrementStage(ctx, id, date){
         iMustHaveThisRole(ctx, "producer");
@@ -278,27 +276,27 @@ class MyContract extends Contract {
                 request.history.push(stages.production + ": " + date);
                 request.stage = stages.productAtTheBorder;
                 break;
-            };
+            }
             case stages.productAtTheBorder : {
                 request.history.push(stages.productAtTheBorder + ": " + date);
                 request.stage = stages.customsProcedure;
                 break;
-            };
+            }
             case stages.deliveredToCustomer : {
                 request.history.push(stages.deliveredToCustomer + ": " + date);
                 request.stage = stages.hangedToClient;
                 break;
-            };
+            }
             case stages.hangedToClient : {
                 request.history.push(stages.hangedToClient + ": " + date);
                 request.state = requestStates.waitingForPayment;
                 request.stage = "";
                 break;
-            };
+            }
         }
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async completeRequest(ctx, id){
         iMustHaveThisRole(ctx, "operator");
@@ -307,8 +305,9 @@ class MyContract extends Contract {
         mustBeTrue(request.state === requestStates.waitingForPayment, `request ${id} canceled or payment already has been made or it havent completed all stages`);
         const [index, requests] = await getRequestIndex(ctx, request);
         request.state = requestStates.succeded;
+        await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async startReclamationWork(ctx, id, date){
         iMustHaveThisRole(ctx, "operator");
@@ -320,7 +319,7 @@ class MyContract extends Contract {
         request.history.push(requestStates.processingReclamationWork + ": " + date);
         await putRequest(ctx, requests, request, index);
         return await put(ctx, "request", id, request);
-    };
+    }
 
     async endReclamationWork(ctx, id, date){
         iMustHaveThisRole(ctx, "operator");
@@ -334,17 +333,19 @@ class MyContract extends Contract {
         return await put(ctx, "request", id, request);
     }
 
+    /* get  методы */
+
     async getMe(ctx){
         return await get(ctx, "user", await getMyLogin(ctx));
     }
 
     async getRequests(ctx){
         return await get(ctx, "request", "requests");
-    };
+    }
 
     async getProducts(ctx){
         return await get(ctx, "product", "products");
-    };
+    }
 
 }
 
