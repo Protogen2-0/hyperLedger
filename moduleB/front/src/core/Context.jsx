@@ -4,7 +4,7 @@ const Context = createContext({});
 
 const ContextProvider = ({children}) => {
 
-    const [user, setUser] = useState(localStorage.getItem("user") || "");
+    const [user, setUser] = useState(JSON.parse(localStorage.getItem("user") || "{}"));
     /*     ^^^^
         {
             "blocked": false,
@@ -57,7 +57,7 @@ const ContextProvider = ({children}) => {
         setUser(res);
         localStorage.setItem("user", JSON.stringify(res));
         setToken(token);
-        localStorage.setItem("token", JSON.stringify(token));
+        localStorage.setItem("token", token);
     }
 
     const login = async (org, name, password) => {

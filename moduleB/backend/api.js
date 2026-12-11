@@ -116,25 +116,10 @@ app.use(express.json());
 
 app.post("/register", async (req, res) => {
     try{
-
-
-
         const user = await callContract("submit", req.headers.authorization, "addUser", 
             [req.body.login, req.body.role, req.body.orgName, req.body.type, req.body.desc, req.body.regions, req.body.contacts] )
         register(req.body.org, req.body.role, req.body.login, req.body.password);
         res.json({user})
-        
-
-
-        // register(req.body.org, req.body.role, req.body.login, req.body.password);
-        // // const token = login(req.body.org, req.body.login, req.body.password);
-        // const user = await callContract("submit", req.headers.authorization, "addUser", 
-        //     [req.body.login, req.body.role, req.body.orgName, req.body.type, req.body.desc, req.body.regions, req.body.contacts] )
-        // res.json({user})
-        // return;
-
-
-
     }
     catch(e){
         res.status(400).json({error: e.message})

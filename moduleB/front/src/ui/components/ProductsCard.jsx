@@ -1,6 +1,5 @@
 import {useContext, useEffect, useState} from "react";
 import {Context} from "../../core/Context.jsx";
-import {Button} from "react-bootstrap";
 
 export const ProductsCard = ({user}) => {
 
@@ -10,18 +9,18 @@ export const ProductsCard = ({user}) => {
 
     useEffect(() => {
         const id = setTimeout(async () => {
-            const res = await get("getProducts");
-            // res.filter((item) => {
-            //     [].includes(item.id);
-            // })
-            setProducts(res);
-        } )
+            let res = await get("getProducts");
+            setProducts(res.filter(product =>
+                user.products.includes(product.id)
+            ));
+        })
         return () => { clearTimeout(id) }
     },[])
 
     return (
         <>
             {products?.length ? products.map((item, index) => (
+
                 <div key={index} className={"container2"}>
                     <h3>продукт: {item.id}</h3>
                     <p className={"container"}>название: {item.name}</p>
@@ -35,10 +34,6 @@ export const ProductsCard = ({user}) => {
             )) :
                 <p>продуктов на данный момент нет</p>
             }
-            <Button onClick={() => {console.log(products)}}>asdasdasd</Button>
-            <Button onClick={() => {console.log(products.filter((item) => {
-                user.products.includes(item.id);
-            }))}}>asdasd</Button>
         </>
     )
 }
