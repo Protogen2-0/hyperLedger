@@ -8,6 +8,21 @@ export const RegisterCard = () => {
 
     const [params, setParams] = useState([]);
 
+    const createRequest = async() => {
+        if(Object.keys(params).length !== params.length) {
+            throw new Error("all params must be filled")
+        }
+        let arr = params;
+        params.forEach((param, index)  => {
+            if(param.includes(",")){
+                arr[index] = JSON.stringify(param.split(","))
+            }
+        })
+        setParams(arr);
+        console.log(arr)
+        await register(...params)
+    }
+
     return (
         <>
             <h1>Действия для админа:</h1>
@@ -17,7 +32,7 @@ export const RegisterCard = () => {
                     ["организация(org1,org2)", "роль", "имя(логин)","пароль", "название организации", "тип организации(operator\\distributor...)", "описание", "регион(ы)", "контактные данные"]
                         .map((input, index) => (
                             <div key={index}>
-                                <p>{input}</p>
+                                <p style={{marginBottom: 0, marginTop: "10px"}}>{input}</p>
                                 <FormControl onChange={e => {
                                     let arr = params;
                                     arr[index] = e.target.value;
@@ -28,7 +43,7 @@ export const RegisterCard = () => {
                 }
                 <Button onClick={async() => {
                     console.log(...params)
-                    await register(...params)
+                    await createRequest()
                 }}>зарегестрировать пользователя</Button>
             </div>
         </>

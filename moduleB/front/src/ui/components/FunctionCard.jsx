@@ -9,7 +9,7 @@ export const FunctionCard = ({actionRU, inputs, action, isPost}) => {
 
     const createRequest = async (action) => {
         if(Object.keys(params).length !== params.length) {
-            console.log("all params must be filled")
+            console.error("all params must be filled")
             throw new Error("all params must be filled")
         }
         let arr = params;
@@ -19,7 +19,7 @@ export const FunctionCard = ({actionRU, inputs, action, isPost}) => {
             }
         })
         setParams(arr);
-        console.log(action, params)
+        console.log(action, arr)
         isPost ? await post(action, params) : await get(action, params);
     }
 
@@ -28,7 +28,7 @@ export const FunctionCard = ({actionRU, inputs, action, isPost}) => {
             <h2>{actionRU}</h2>
             {inputs.map((input, index) => (
                 <div key={index}>
-                    <p>{input}</p>
+                    <p style={{marginBottom: 0, marginTop: "10px"}}>{input}</p>
                     <FormControl onChange={e => {
                         let arr = params;
                         arr[index] = e.target.value;

@@ -24,7 +24,7 @@ const ContextProvider = ({children}) => {
         })()
     },[])
 
-    const [token, setToken] = useState("");
+    const [token, setToken] = useState(localStorage.getItem("token") || "");
 
     const API = "http://localhost:8091";
 
@@ -37,7 +37,8 @@ const ContextProvider = ({children}) => {
                 headers: {"Content-Type": "application/json", "Authorization": token || ""},
                 body: JSON.stringify(body), // if body = undefined, JSON.stringify will return undefined
             })
-            console.log(JSON.stringify(body))
+            console.log(body)
+            console.log(token || "")
         }
         catch(e){
             const message = `probably unable to connect to the server. Status: ${res?.status ?? res}: ${res?.statusText ?? res}`
@@ -46,8 +47,6 @@ const ContextProvider = ({children}) => {
         }
         const result = await res.json();
         if(!res.ok){
-            console.log(result)
-            console.error(result.error);
             throw new Error(result.error);
         }
         return result;
@@ -58,6 +57,7 @@ const ContextProvider = ({children}) => {
         setUser(res);
         localStorage.setItem("user", JSON.stringify(res));
         setToken(token);
+        localStorage.setItem("token", JSON.stringify(token));
     }
 
     const login = async (org, name, password) => {
@@ -66,7 +66,6 @@ const ContextProvider = ({children}) => {
     }
 
     const register = async (org, role, login, password, orgName, type, desc, regions, contacts) => {
-        console.log({org, role, login, password, orgName, type, desc, regions, contacts}, token)
         await request("POST", "/register", {org, role, login, password, orgName, type, desc, regions, contacts}, token);
     }
 
@@ -74,6 +73,7 @@ const ContextProvider = ({children}) => {
         setToken("");
         setUser("");
         localStorage.removeItem("user");
+        localStorage.removeItem("token");
     }
 
     const get = async (path, args = []) => {

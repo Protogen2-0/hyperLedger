@@ -16,13 +16,19 @@ export const Header = () => {
                     <>
                         <Link to="/" className={"btn btn-primary"} style={{margin:"10px"}}>страница пользователя</Link>
                         {(user.role === "operator" || user.role === "admin") &&
-                            <Link to="/operator" className={"btn btn-primary"} style={{margin:"10px"}}>страница оператора</Link>
+                            <>
+                                <Link to="/operator" className={"btn btn-primary"} style={{margin:"10px"}}>страница оператора</Link>
+                                <Link to="/requests" className={"btn btn-primary"} style={{margin:"10px"}}>заявки</Link>
+                            </>
                         }
                         {user.role === "client" &&
                             <Link to="/client" className={"btn btn-primary"} style={{margin:"10px"}}>страница клиента</Link>
                         }
                         {user.role === "distributor" &&
-                            <Link to="/distributor" className={"btn btn-primary"} style={{margin:"10px"}}>страница дистрибутера</Link>
+                            <>
+                                <Link to="/distributor" className={"btn btn-primary"} style={{margin:"10px"}}>страница дистрибутера</Link>
+                                <Link to="/products" className={"btn btn-primary"} style={{margin:"10px"}}>продукты</Link>
+                            </>
                         }
                         {user.role === "producer" &&
                             <Link to="/producer" className={"btn btn-primary"} style={{margin:"10px"}}>страница производителя</Link>

@@ -37,7 +37,7 @@ async function put(ctx, key1, key2, data){
 
 async function getRequestIndex(ctx, request){
     const requests = await get(ctx, "request", "requests");
-    return [requests.indexOf(request), requests];
+    return [requests.map(elem => elem.id).indexOf(request.id), requests];
 }
 
 async function putRequest(ctx, requests, request, index){
@@ -66,6 +66,15 @@ function getHash(data){
 function iMustHaveThisRole(ctx, ...role){
     const role_ = getMyRole(ctx);
     mustBeTrue( role.includes(role_), `user must have ${role} role, current role: ${role_}, user is: ${getMyLogin(ctx)}`);
+}
+
+function strToArr(str){
+    try{
+        str = JSON.parse(str);
+    } catch(e){
+        str = [str];
+    };
+    return str;
 }
 
 class MyContract extends Contract {
@@ -98,21 +107,19 @@ class MyContract extends Contract {
 
     /* создание пользователей/организаций, редактирование/блокировка аккаунтов */
 
-    async addUser(ctx, login, orgName, type, desc, regions, contacts){
+    async addUser(ctx, login, role, orgName, type, desc, regions, contacts){
         iMustHaveThisRole(ctx, "admin");
         mustBeTrue( (await get(ctx, "user", login)) === null, `user ${login} already exists` );
-        let org = await get(ctx, "org", orgName);
-        if( org === null ){
-            await this.addOrg( ctx, orgName, type, [ login ]);
-            org = await get(ctx, "org", orgName);
-        } else { 
-            org.users.push(login);
-        }
+        let org = await get(ctx, "org", orgName) || { orgName, type, users, blocked: false };
+        org.users.push(login);
         await put(ctx, "org", orgName, org);
-        return await put(ctx, "user", { login, role: getMyRole(ctx), orgName, desc, regions, contacts });
+        regions = strToArr(regions);
+        return await put(ctx, "user", login, { login, role, orgName, desc, regions, contacts, blocked: false, products: [] });
     }
 
     async addOrg(ctx, orgName, type, users = []){
+        iMustHaveThisRole(ctx, "admin");
+        mustBeTrue( (await get(ctx, "org", orgName)) === null, `org ${orgName} already exists` );
         return await put(ctx, "org", orgName, { orgName, type, users, blocked: false });
     }
 
@@ -135,6 +142,7 @@ class MyContract extends Contract {
     async editUser(ctx, login, desc, regions, contacts){
         iMustHaveThisRole(ctx, "admin");
         const user = await get(ctx, "user", login);
+        regions = strToArr(regions);
         Object.assign(user, {desc, regions, contacts});
         return await put(ctx, "user", login, user);
     }
@@ -144,13 +152,14 @@ class MyContract extends Contract {
     async addProduct(ctx, name, image, desc, availableRegions){
         iMustHaveThisRole(ctx, "producer");
         const id = ctx.stub.getTxID();
+        availableRegions = strToArr(availableRegions);
         const product = {
             name, 
             image, 
             desc, 
             availableRegions, 
             id, 
-            producer: await get( ctx, "user", await getMyLogin(ctx) )
+            producer: await getMyLogin(ctx)
         };
         const products = await get(ctx, "product", "products");
         products.push(product);
@@ -163,30 +172,30 @@ class MyContract extends Contract {
         const product = await get(ctx, "product", id);
         mustBeTrue( product !== null, `product ${id} doesnt exist`);
         const products = await get(ctx, "product", "products");
-        const index = products.indexOf(product);
+        // const index = products.indexOf(product);
+        const index = products.map(elem => elem.id).indexOf(product.id);
+        availableRegions = strToArr(availableRegions);
+        distributors = strToArr(distributors);
         Object.assign(product, {name, image, desc, availableRegions, minVolume, maxVolume, distributors});
-        try{
-            distributors = JSON.parse(distributors);
-        } catch(e){
-            distributors = [distributors]
-        }
         for(const distributor of distributors){
             const user = await get(ctx, "user", distributor);
             mustBeTrue(user !== null, `distributor ${distributor} doesnt exist`);
+            mustBeTrue(user.role === "distributor", `user ${user} has role ${user.role}, but it must be 'distributor'`)
             user.products.push(id);
             await put(ctx, "user", distributor, user);
         }
         products[index] = product;
-        await put(ctx, "product", "products", products);
-        return await put(ctx, "product", id, product);
+        await put(ctx, "product", id, product);
+        return await put(ctx, "product", "products", products);
     }
 
     /* заявка клиента */
 
-    async addRequest(ctx, name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
+    async addRequest(ctx, distributer, name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment){
         iMustHaveThisRole(ctx, "client");
         const id = ctx.stub.getTxID();
         const request = {
+            producer,
             name, 
             volume, 
             deliveryDate, 
@@ -196,7 +205,7 @@ class MyContract extends Contract {
             needPrepayment, 
             id, 
             client: getMyLogin(ctx),
-            hash: getHash([name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, id, this.client]),
+            hash: getHash([producer, name, volume, deliveryDate, technicalRequirements, deliveryRequirements, deliveryAddress, needPrepayment, id, this.client]),
             state: requestStates.waitingForDistributerAccept
         };
         const requests = await get(ctx, "request", "requests");
@@ -256,7 +265,7 @@ class MyContract extends Contract {
     }
 
     async payPrepayment(ctx, id){
-        iMustHaveThisRole(ctx, "operator");
+        iMustHaveThisRole(ctx, "operator", "admin");
         const request = await get(ctx, "request", id);
         mustBeTrue(request !== null, `client request ${id} doesnt exist`);
         mustBeTrue(request.state === requestStates.waitingForPrePayment, `request ${id} already prepayed or havent accepted by client`);
@@ -350,6 +359,14 @@ class MyContract extends Contract {
 
     async getProducts(ctx){
         return await get(ctx, "product", "products");
+    }
+
+    async getRequest(ctx, id){
+        return await get(ctx, "request", id);
+    }
+
+    async getProduct(ctx, id){
+        return await get(ctx, "product", id);
     }
 
 }
